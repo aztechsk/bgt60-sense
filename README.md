@@ -1,6 +1,6 @@
 # bgt60_sense
 
-Embedded FreeRTOS sensing module for the Infineon XENSIV BGT60UTR11AIP 60 GHz FMCW radar.
+Sensing module for the Infineon XENSIV BGT60UTR11AIP 60 GHz FMCW radar.
 
 The project implements radar acquisition over SPI and processes 12-bit ADC frames using a Q15 CMSIS-DSP FFT pipeline. A Hamming window, DC removal and non-coherent integration across chirps produce a range-magnitude profile used by several compile-time selectable sensing algorithms.
 
