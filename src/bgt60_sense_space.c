@@ -213,7 +213,10 @@
  *       FULL     : R large, F medium/large
  */
 
-#if BGT60_SENSE_ALGO == BGT60_SENSE_SPACE
+#include "bgt60_sense_common.h"
+
+#if BGT60_SENSE_ACTIVE && defined(BGT60_SENSE_SPACE) && \
+	BGT60_SENSE_ALGO == BGT60_SENSE_SPACE
 
 #define SPI_HAL_SHORT_TRANS SPI_HAL_POLL
 #define SPI_HAL_LONG_TRANS SPI_HAL_DMA

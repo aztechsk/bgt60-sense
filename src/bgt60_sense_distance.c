@@ -132,7 +132,10 @@
  * as a sentinel value for "no target in ROI".
  */
 
-#if BGT60_SENSE_ALGO == BGT60_SENSE_DISTANCE
+#include "bgt60_sense_common.h"
+
+#if BGT60_SENSE_ACTIVE && defined(BGT60_SENSE_DISTANCE) && \
+	BGT60_SENSE_ALGO == BGT60_SENSE_DISTANCE
 
 #define SPI_HAL_SHORT_TRANS SPI_HAL_POLL
 #define SPI_HAL_LONG_TRANS SPI_HAL_DMA

@@ -274,7 +274,10 @@
  * desired sensitivity to cars vs. people.
  */
 
-#if BGT60_SENSE_ALGO == BGT60_SENSE_PARKING
+#include "bgt60_sense_common.h"
+
+#if BGT60_SENSE_ACTIVE && defined(BGT60_SENSE_PARKING) && \
+	BGT60_SENSE_ALGO == BGT60_SENSE_PARKING
 
 #define SPI_HAL_SHORT_TRANS SPI_HAL_POLL
 #define SPI_HAL_LONG_TRANS SPI_HAL_DMA

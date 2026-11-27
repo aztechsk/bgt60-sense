@@ -12,6 +12,7 @@ SRCS := \
 	src/bgt60_sense_energy.c \
 	src/bgt60_sense_space.c \
 	src/bgt60_sense_parking.c \
+	src/bgt60_sense_common.c \
 	src/bgt60_sense.c
 
 OBJS := $(addprefix $(OUT)/,$(notdir $(SRCS:.c=.o)))

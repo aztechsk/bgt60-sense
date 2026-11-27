@@ -34,6 +34,12 @@
         Name="bgt60_sense_parking.h"
         file_name="src/bgt60_sense_parking.h" />
       <file
+        Name="bgt60_sense_common.c"
+        file_name="src/bgt60_sense_common.c" />
+      <file
+        Name="bgt60_sense_common.h"
+        file_name="src/bgt60_sense_common.h" />
+      <file
         Name="bgt60_sense.c"
         file_name="src/bgt60_sense.c" />
       <file
