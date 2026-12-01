@@ -307,15 +307,14 @@ A diagnostic frame is delivered exactly once before the DIAG gap. If stop
 or FIFO reset fails, ERROR is reported instead; a failed restart after DIAG
 also reports ERROR. The algorithm owns its state and reference policy.
 
-When adding an algorithm, implement these same hooks in the
-selected source, extend the mode gate in `bgt60_sense_config.h`, and guard
-its implementation so exactly one set of hooks is linked. Update the parent
-startup selection to call only `init_bgt60_sense()`; the compatibility wrappers
-`init_bgt60_sense_distance()`, `init_bgt60_sense_energy()` and `init_bgt60_sense_space()` delegate to that same startup and must
-not be called in addition. Both GNU Make and the
-CrossWorks library project must include the new source. Do not copy the
-acquisition STM or platform port into the algorithm. Reuse the common reporting
-helpers.
+For a new algorithm, follow [Algorithm development](algorithm-development.md)
+for the selector and build changes, a complete example implementing these
+hooks, reporting and target verification. The parent still calls only
+`init_bgt60_sense()`; the compatibility wrappers
+`init_bgt60_sense_distance()`, `init_bgt60_sense_energy()` and
+`init_bgt60_sense_space()` delegate to that same startup and must not be
+called in addition. Do not copy the acquisition STM or platform port into
+the algorithm.
 
 ## 5. Profile selection and generated metadata
 

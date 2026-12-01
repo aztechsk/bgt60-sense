@@ -3,8 +3,28 @@
 Embedded sensing module for the Infineon XENSIV BGT60UTR11AIP 60 GHz
 FMCW radar. It acquires chirp-major 12-bit ADC frames over SPI in a
 FreeRTOS task and computes Q31 range spectra using CMSIS-DSP.
-The module provides range and scene features, not object classification,
+The supplied sensing algorithms provide range and scene features, not object classification,
 tracking, occupancy decisions or calibrated RF measurements.
+
+## Purpose and scope
+
+`bgt60-sense` provides reusable embedded radar acquisition and processing
+infrastructure and a laboratory environment for developing, evaluating and
+integrating application-specific sensing algorithms. The same common STM
+and Q31 DSP used for experiments can be retained in the target application.
+The algorithm owns the interpretation of radar data; it does not need to
+manage the sensor or duplicate acquisition and recovery logic.
+
+DISTANCE, ENERGY and SPACE are both functional sensing implementations and
+reference implementations for further algorithm development. SENSE is the
+baseline for ADC acquisition, DSP verification and RF characterization,
+without algorithm-specific processing. Generated RF profiles, diagnostic
+captures, host analysis and independent numerical tests support reproducible
+experiments and validation. They do not constitute RF qualification or an
+application-level detection guarantee.
+
+See [Algorithm development](doc/algorithm-development.md) for a complete
+example and the procedure for integrating a new build-selected algorithm.
 
 ## Architecture
 
@@ -113,6 +133,7 @@ See [host tools](doc/host-tools.md) for command options and regression scope.
 | Document | Content |
 | --- | --- |
 | [Firmware integration](doc/integration.md) | Configuration, dependencies, startup, acquisition, recovery, resource lifetime and reporting |
+| [Algorithm development](doc/algorithm-development.md) | Custom algorithm lifecycle, data contracts, implementation, reporting and verification workflow |
 | [Signal processing](doc/signal-processing.md) | ADC and FFT geometry, Q31 numerical contract, complex moments, units, ROI and memory |
 | [DISTANCE](doc/distance.md) | Peak extraction, interpolation, contrast, native and diagnostic results |
 | [ENERGY](doc/energy.md) | Integrated powers, frozen reference, client API and BGTE |
