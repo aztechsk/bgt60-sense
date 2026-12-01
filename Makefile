@@ -10,9 +10,15 @@ TARGET  := $(OUT)/$(PROJECT).a
 SRCS := \
 	src/bgt60_sense_distance.c \
 	src/bgt60_sense_energy.c \
+	src/bgt60_sense_power.c \
+	src/bgt60_sense_reference.c \
 	src/bgt60_sense_space.c \
-	src/bgt60_sense_parking.c \
+	src/bgt60_sense_space_math.c \
 	src/bgt60_sense_common.c \
+	src/bgt60_sense_dsp.c \
+	src/bgt60_sense_algo.c \
+	src/bgt60_sense_peaks.c \
+	src/bgt60_sense_report.c \
 	src/bgt60_sense.c
 
 OBJS := $(addprefix $(OUT)/,$(notdir $(SRCS:.c=.o)))
@@ -45,7 +51,8 @@ WARNINGS := \
 	-Wcast-qual \
 	-Wjump-misses-init \
 	-Wno-unused-parameter \
-	-Wundef
+	-Wundef \
+	-Werror=undef
 
 OPT_FLAGS := -O2
 CC1_FLAGS := $(CW_CC1_PRE_FLAGS) $(SYS_INCLUDES) $(USER_INCLUDES) $(CW_COMMON_DEFS)

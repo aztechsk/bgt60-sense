@@ -1,117 +1,132 @@
-# bgt60_sense
+# bgt60-sense
 
-Sensing module for the Infineon XENSIV BGT60UTR11AIP 60 GHz FMCW radar.
+Embedded sensing module for the Infineon XENSIV BGT60UTR11AIP 60 GHz
+FMCW radar. It acquires chirp-major 12-bit ADC frames over SPI in a
+FreeRTOS task and computes Q31 range spectra using CMSIS-DSP.
+The module provides range and scene features, not object classification,
+tracking, occupancy decisions or calibrated RF measurements.
 
-The project implements radar acquisition over SPI and processes 12-bit ADC frames using a Q15 CMSIS-DSP FFT pipeline. DC removal, a Hamming window and non-coherent integration across chirps produce a range-magnitude profile used by several compile-time selectable sensing algorithms.
+## Architecture
+
+![Common acquisition, DSP, algorithm hooks, reporting and diagnostics](doc/images/sense-architecture.svg)
+
+One acquisition STM owns the sensor. One sensing mode is selected at build
+time; every active mode uses the same acquisition, DSP and recovery path.
+RF profile selection is independent of the sensing mode. The optional
+complex moments preserve the complex mean and within-frame variance in
+addition to the mean-power spectrum.
 
 ## Sensing modes
 
-- **Sense** (`bgt60_sense.c`) — base radar acquisition and FFT range-profile processing.
-- **Distance** (`bgt60_sense_distance.c`) — strongest-target distance estimation inside a configurable range of interest.
-- **Energy** (`bgt60_sense_energy.c`) — scene energy metrics computed from the integrated range profile.
-- **Space** (`bgt60_sense_space.c`) — peak/background and target-width metrics (`R` and `F`) for scene characterization.
-- **Parking** (`bgt60_sense_parking.c`) — parking-space classification with `EMPTY`, `PRESENCE` and `FULL` states and temporal hysteresis.
+| ID | Mode | Output | Complex moments |
+| --- | --- | --- | --- |
+| 0 | OFF | No sensing STM | Not applicable |
+| 1 | SENSE | Common acquisition, DSP and diagnostics; no algorithm reports | Optional |
+| 2 | [DISTANCE](doc/distance.md) | Ranked spectral peak candidates, nominal sub-bin range and local contrast | Optional |
+| 3 | [ENERGY](doc/energy.md) | Integrated power, variance, reference-relative change and residual | Required |
+| 4 | [SPACE](doc/space.md) | ENERGY powers per ROI and zone, RAW/RESIDUAL spectrum shape | Required |
 
-## Implementation
+DISTANCE, ENERGY and SPACE support optional independent text and typed
+native binary callbacks. In SENSE, both report switches must be 0; enabling
+either is a compile-time error. ENERGY and SPACE use an explicit frozen reference;
+without one they still report raw power and variance. SPACE also provides
+RAW shape without a reference. None of the modes identifies physical targets.
 
-`bgt60_sense_common.c` and its internal header contain the shared XENSIV
-platform port, generated radar profiles, SPI buffer, GPIO/SPI initialization,
-IRQ setup, LL/SPI/STM diagnostics and Q15 DSP pipeline. The selected algorithm
-owns its acquisition STM, sensor descriptor, ADC buffer and radar DSP context.
-Only one task owns the sensor; platform transfers are synchronous and serialized.
+## Integration
 
-**Migration status (SENSE-01A):** only the base Sense STM uses the new common
-implementation and the SA04 XENSIV LL. The other four algorithms retain
-their legacy implementation apart from the mode-selection guards; they are
-not yet supported with the current LL. Do not select them until migrated.
+The surrounding firmware provides FreeRTOS, CMSIS-DSP, the XENSIV
+BGT60TRxx driver, SPI/GPIO HAL, and board, logging, command-line,
+error-handling and timing services. This is not a standalone application.
 
-## Base Sense integration
+Define the fixed selector IDs and choose a mode and RF profile in the parent
+`sysconf.h`. The following selection leaves sensing disabled:
 
-In the parent `sysconf.h`, select `BGT60_SENSE_ALGO == BGT60_SENSE_SENSE`
-using the application's existing distinct algorithm identifiers. Disable the
-base and XENSIV test modes (for example, select `BGT60UTR_TEST_MODE_OFF` if
-that is the application's test-disabled setting). When either test mode is
-selected, no sensing algorithm or common platform implementation is compiled.
-The XENSIV test's two mode macros must still be defined as required by its
-own source. Do not initialize an inactive STM or run a second LL client on
-this sensor.
+```c
+#define BGT60_SENSE_OFF 0
+#define BGT60_SENSE_SENSE 1
+#define BGT60_SENSE_DISTANCE 2
+#define BGT60_SENSE_ENERGY 3
+#define BGT60_SENSE_SPACE 4
+#define BGT60_SENSE_ALGO BGT60_SENSE_OFF
+#define BGT60_SENSE_PROFILE "profiles/lab-low.h"
+#define BGT60_SENSE_RF_READBACK 1
+#define BGT60_SENSE_DSP_MOMENTS 0
+#define BGT60_SENSE_REPORT_TEXT_FN 0
+#define BGT60_SENSE_REPORT_BIN_FN 0
+#define BGT60_SENSE_LOG 0
+#define BGT60_SENSE_DIAG 0
+```
 
-Required configuration for Sense:
+This is a selection example, not the complete parent configuration. See
+[firmware integration](doc/integration.md#2-parent-firmware-configuration)
+for activation settings for each mode and required task, board, ROI, SPI
+and timing settings. ENERGY and SPACE
+require `BGT60_SENSE_DSP_MOMENTS=1`. For an active mode, disable both sensor
+test modes and call `init_bgt60_sense()` once at startup after board, HAL
+and system-service initialization. Register any external report callbacks
+before initialization. The optional logger occupies the text callback slot.
 
-- `BGT60_SENSE_TASK_STACK_SIZE`, `BGT60_SENSE_TASK_PRIO`: acquisition task
-  settings. Verify stack high-water mark and scheduling latency on the target.
-- `BGT60_SENSE_MIN_RANGE_M`, `BGT60_SENSE_MAX_RANGE_M`: nominal ROI in meters.
-  Supply finite, nonnegative values within the range of the selected profile.
-- `BGT60UTR_SPI_BUS_ID`, `BGT60UTR_SPI_CSEL_NUM`, `BGT60UTR_SPI_SCK_HZ`,
-  `BGT60UTR_SPI_DLY_BCT_NS`, `BGT60UTR_SPI_DLY_BCS_NS`: use the board's
-  XENSIV test settings (mode 0, 8-bit transfers, standard MISO, SCK below
-  25 MHz, CS-to-clock delay at least 9 ns).
-- `BGT60_SENSE_RESET_STM_TMO_MS`: required positive delay in ms before
-  sensor recovery, independent of the XENSIV test configuration. Use 1000U
-  to retain the SENSE-01 recovery delay on the reference firmware.
-- `BGT60_SENSE_FIFO_INTR_TMO_MS`: optional, positive wait timeout in ms,
-  defaults to 200 ms (independent of the LFSR test timeout).
-- `BGT60_SENSE_PROFILE_512`: optional, 1 (default) for 512 samples/chirp and
-  8 chirps/frame, 0 for the existing alternative 256-sample, 4-chirp profile.
-  The matching metadata and register list are selected together. The default
-  profile passed an initial SENSE-01 acquisition test on ATSAM4S8B with
-  4085 successful FIFO reads and no reported errors or recoveries. The
-  alternative profile has not been tested on hardware. Neither profile
-  has been fully qualified; DSP accuracy and execution time remain open.
+No supplied profile is RF qualified. Confirm board clock, power supplies,
+RF constraints and target resource/service margins before operating the
+sensor. `lab-low` is an illustrative low-gain profile, not an operating
+recommendation.
 
-The board provides `BGT60UTR_{CS,RST,IRQ}_CONT_ID` and matching `_PIN_ID`
-bitmasks, SPI pinmux, idle-high CSN and a configured RST output. The STM
-configures an unfiltered, pull-down, Schmitt-trigger, high-level IRQ. The
-PIO interrupt priority must permit the FreeRTOS FromISR API. The platform
-`ms_to_os_ticks()` must implement the minimum-delay contract of the LL.
+## Diagnostics
 
-Call `init_bgt60_sense()` once at startup after board, HAL and system-service
-initialization. All buffers, the SPI device, the binary semaphore and the
-single acquisition task have system lifetime. No allocation occurs during
-normal acquisition or sensor recovery. The task resets and initializes the
-UTR11 with standard MISO, configures it, sets the FIFO limit, explicitly
-clears LFSR test mode and starts frame acquisition. It reads one full FIFO
-block per iteration, processes it and rearms the level-high IRQ. A timeout
-or LL error discards the failed block, masks the IRQ, drains the semaphore
-and recovers through a hardware reset after the configured delay.
+| Command | Availability | Function |
+| --- | --- | --- |
+| `bgts` | All active modes | Cumulative acquisition, error and report counters |
+| `bgtt` | DIAG | Elapsed frame service timing |
+| `bgtd` | DIAG | One-shot ADC, power and RF snapshot (BGTD v2; v3 with moments) |
+| `bgtp` | DISTANCE + DIAG | Ranked candidates of the last BGTD frame |
+| `bgter`, `bgtec`, `bgte` | ENERGY + DIAG | Queue capture (8 frames), queue clear, dump last BGTD result/reference |
+| `bgtspr`, `bgtspc`, `bgtsp` | SPACE + DIAG | Queue capture (8 frames), queue clear, dump last BGTD result/reference |
 
-The default configuration uses one TX/RX channel, 512 samples per chirp,
-8 chirps per frame, 1 MHz ADC rate and approximately 57.4–63.0 GHz. Its
-4096 samples fill the UTR11 FIFO, with a 6144-byte SPI payload. The nominal
-frame period is 79.9223 ms. FIFO service time, DSP execution time and the
-absence of overflow must be verified on hardware.
+DIAG means `BGT60_SENSE_DIAG=1`. BGTD deliberately interrupts acquisition;
+wait for `BGTD RESUME` before requesting the paired algorithm diagnostic.
+Reference request acceptance does not imply completion. Snapshot results are
+historical, not live status. See [diagnostics](doc/diagnostics.md) and the
+algorithm-specific documents for the complete protocol and limitations.
 
-## DSP and diagnostics
+## Host tools
 
-For each chirp, the common DSP code subtracts the integer ADC mean, scales
-by eight into Q15, applies a Q15 Hamming window, calls `arm_rfft_q15()` and
-`arm_cmplx_mag_q15()`, and accumulates magnitudes. It averages the accumulated
-magnitudes over the chirps, excluding the Nyquist bin. The resulting
-`radar_q15.integrated` array has `FFT_SAMPLES / 2` entries. ROI and nominal
-bin spacing are retained from the original code; effective FMCW bandwidth,
-ROI conversion bounds and CMSIS-DSP scaling are subject to a separate DSP
-review. The base algorithm does not currently export its range profile.
+The executable tools use 64-bit Perl with core modules only. The optional
+native numerical test runner also requires a host C compiler and, for DSP,
+the CMSIS-DSP source tree. No scripting runtime is required by the firmware.
 
-The `bgts` command snapshots cumulative diagnostics since MCU boot, including
-accepted FIFO blocks, STM recovery/timeout counts, LL and SPI failures,
-last native SPI error and GSR0 counters. These are not independent counts of
-unique physical errors. The output follows the XENSIV test format without
-LFSR mismatch fields; `test_mode` counts failures to disable LFSR. The
-terminal task's priority is raised for the multi-line output, then restored.
+```sh
+./tools/bgt60-model --self-test
+./tools/bgt60-config --self-test
+./tools/bgt60-config --check-generated
+./tools/bgt60-test
+./tools/bgt60-analyze terminal.log --out-dir /tmp/capture --characterize
+./sharepo
+```
 
-## Dependencies
+Use `--check-peaks`, `--check-energy` or `--check-space` for paired
+algorithm diagnostics. The profile catalog is `config/profiles.json`;
+versioned headers and manifests are in `src/profiles/` and `config/generated/`.
+See [host tools](doc/host-tools.md) for command options and regression scope.
 
-The sources depend on the surrounding embedded firmware platform, including:
+## Documentation
 
-- FreeRTOS
-- CMSIS-DSP
-- XENSIV BGT60TRxx driver (SA04)
-- project SPI/GPIO HAL and board/system configuration headers
-- project logging, error handling, command-line and timing services
+| Document | Content |
+| --- | --- |
+| [Firmware integration](doc/integration.md) | Configuration, dependencies, startup, acquisition, recovery, resource lifetime and reporting |
+| [Signal processing](doc/signal-processing.md) | ADC and FFT geometry, Q31 numerical contract, complex moments, units, ROI and memory |
+| [DISTANCE](doc/distance.md) | Peak extraction, interpolation, contrast, native and diagnostic results |
+| [ENERGY](doc/energy.md) | Integrated powers, frozen reference, client API and BGTE |
+| [SPACE](doc/space.md) | Zone geometry, interval reductions, spectrum shape, client API and BGSP |
+| [Diagnostics](doc/diagnostics.md) | Readback, timing, capture protocol, integrity and host export |
+| [Host tools](doc/host-tools.md) | CLI, numerical tests, generated files and repository digest |
+| [RF configuration model](doc/rf-configuration-model.md) | Nominal clock, PLL, ADC, timing, FMCW and FIFO constraints |
+| [RF profile generation](doc/rf-profile-generation.md) | Input schema, encoding policy, design workflow and generated metadata |
+| [RF register reference](doc/rf-register-reference.md) | Reference register images, bit fields, fixed settings and limitations |
+| [RF characterization](doc/rf-characterization.md) | Profile families, controlled measurement methodology and host metrics |
 
-The module is therefore intended to be integrated into the target firmware rather than built as a standalone application.
-
-## Author
+## Author and license
 
 Jan Rusnak  
-Copyright (c) 2025 AZTech
+Copyright (c) 2026 AZTech
+
+See [LICENSE](LICENSE).

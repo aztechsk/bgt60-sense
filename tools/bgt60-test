@@ -1,0 +1,57 @@
+#!/usr/bin/env perl
+#
+# bgt60-test
+# Host numerical regression tests; no hardware or firmware build required.
+#
+# Author: Jan Rusnak.
+# (c) 2026 AZTech.
+#
+
+use strict;
+use warnings;
+use FindBin ();
+use lib $FindBin::Bin;
+use Config ();
+use Cwd ();
+use File::Temp ();
+use Getopt::Long ();
+
+require "$FindBin::Bin/tests/common/Host.pm";
+require "$FindBin::Bin/tests/dsp/DSP.pm";
+require "$FindBin::Bin/tests/peaks/PeaksTest.pm";
+require "$FindBin::Bin/tests/energy/EnergyTest.pm";
+require "$FindBin::Bin/tests/space/SpaceTest.pm";
+
+my $root = Cwd::abs_path("$FindBin::Bin/..");
+my $cmsis = "$root/../cmsis-dsp";
+my $cc = $ENV{CC} // 'cc';
+my ($dsp, $peaks, $energy, $space, $help);
+
+Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
+Getopt::Long::GetOptions('dsp' => \$dsp, 'peaks' => \$peaks, 'energy' => \$energy, 'space' => \$space,
+	'cmsis-dsp=s' => \$cmsis, 'cc=s' => \$cc, 'help' => \$help) or die "invalid options\n";
+if ($help) {
+	print "Usage: bgt60-test [--dsp] [--peaks] [--energy] [--space] [--cmsis-dsp DIR] [--cc COMPILER]\n"
+		or die "write stdout: $!\n";
+	print "Without a suite selector, run RF self-tests, generated checks, DSP, PEAKS, ENERGY and SPACE.\n"
+		or die "write stdout: $!\n";
+	exit 0;
+}
+die "64-bit Perl and floating point required; unexpected arguments\n"
+	if (@ARGV || $Config::Config{ivsize} < 8 || $Config::Config{nvsize} < 8);
+my $all = !$dsp && !$peaks && !$energy && !$space;
+# Keep all build products outside the source tree, even if TMPDIR points into it.
+my $tmp = File::Temp::tempdir('bgt60-test.XXXXXXXX', DIR => '/tmp', CLEANUP => 1);
+my $c = {root => $root, tests => "$root/tools/tests", tmp => $tmp, cc => $cc, cmsis => $cmsis};
+$| = 1;
+if ($all) {
+	BGT60Test::Host::run($^X, "$root/tools/bgt60-model", '--self-test');
+	BGT60Test::Host::run($^X, "$root/tools/bgt60-config", '--self-test');
+	BGT60Test::Host::run($^X, "$root/tools/bgt60-config", '--check-generated');
+}
+BGT60Test::DSP::run($c) if ($all || $dsp);
+BGT60Test::Peaks::run($c) if ($all || $peaks);
+BGT60Test::Energy::run($c) if ($all || $energy);
+BGT60Test::Space::run($c) if ($all || $space);
+print "BGT60 TEST PASS\n" or die "write stdout: $!\n";
+close(STDOUT) or die "close stdout: $!\n";

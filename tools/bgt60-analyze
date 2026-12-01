@@ -1,0 +1,663 @@
+#!/usr/bin/env perl
+#
+# bgt60-analyze
+# Validate BGTD v2/v3 captures against an independent Float64 FFT.
+#
+# Author: Jan Rusnak.
+# (c) 2026 AZTech.
+#
+
+use strict;
+use warnings;
+use FindBin ();
+use lib $FindBin::Bin;
+use BGT60::Model ();
+use BGT60::Registers ();
+use BGT60::Characterize ();
+use BGT60::Peaks ();
+use BGT60::Scene ();
+use JSON::PP ();
+use Config ();
+use Getopt::Long ();
+use File::Path ();
+use List::Util ();
+use POSIX ();
+use Math::BigInt ();
+
+use constant {
+	PI => 4 * atan2(1, 1),
+	Q31_SCALE => 1 << 18,
+	POWER_SCALE => 1 << 36,
+	POWER_MAX => 1 << 63,
+	DSP_CONTRACT => 1,
+	ADC_SCALE_SHIFT => 18,
+	POWER_SCALE_SHIFT => 36,
+	REGISTER_COUNT => 40,
+	REGISTER_ROW_WORDS => 8
+};
+
+my ($out_dir, $help, $characterize, $gate_text, $gate, $profiles);
+my @comparison;
+my ($peaks, $check_peaks, $check_energy, $check_space);
+
+Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
+Getopt::Long::GetOptions('out-dir=s' => \$out_dir, 'characterize' => \$characterize,
+	'gate-m=s' => \$gate_text, 'profiles=s' => \$profiles, 'peaks' => \$peaks,
+	'check-peaks' => \$check_peaks, 'check-energy' => \$check_energy,
+	'check-space' => \$check_space, 'help' => \$help) or usage(2);
+usage(0) if $help;
+usage(2) if (@ARGV != 1 || ($characterize && !defined($out_dir)) ||
+	(defined($gate_text) && !$characterize));
+$gate = BGT60::Characterize::parse_gate($gate_text) if defined($gate_text);
+BGT60::Model::check($Config::Config{ivsize} >= 8 && $Config::Config{uvsize} >= 8 && $Config::Config{nvsize} >= 8,
+	'64-bit Perl with Float64 support is required');
+my $catalog = "$FindBin::Bin/../config/profiles.json";
+$profiles //= $catalog if -f $catalog;
+my $names = defined($profiles) ? BGT60::Registers::profile_names(BGT60::Registers::load_profiles($profiles)) : {};
+my $text = BGT60::Model::read_file($ARGV[0]);
+my ($captures, $errors) = parse_log($text, $names);
+foreach my $error (@$errors) {
+	print STDERR "INVALID: $error\n" or die "write stderr: $!\n";
+}
+if (!@$captures) {
+	print STDERR "No valid BGTD capture found\n" or die "write stderr: $!\n";
+	exit 1;
+}
+if (defined($out_dir)) {
+	File::Path::make_path($out_dir);
+	BGT60::Model::check(-d $out_dir, "not an output directory: $out_dir");
+}
+my $ok_all = !@$errors;
+if ($check_peaks) {
+	my ($peak_errors, $reports) = BGT60::Peaks::check_log($text, $captures);
+	foreach my $error (@$peak_errors) {
+		print STDERR "INVALID: $error\n" or die "write stderr: $!\n";
+	}
+	printf "BGTP validation: %s (%d complete reports)\n", @$peak_errors ? 'FAIL' : 'PASS', $reports
+		or die "write stdout: $!\n";
+	$ok_all &&= !@$peak_errors;
+}
+foreach my $tag (($check_energy ? 'BGTE' : ()), ($check_space ? 'BGSP' : ())) {
+	my ($scene_errors, $reports) = BGT60::Scene::check_log($text, $captures, $tag);
+	foreach my $error (@$scene_errors) {
+		print STDERR "INVALID: $error\n" or die "write stderr: $!\n";
+	}
+	printf "%s validation: %s (%d complete reports)\n", $tag, @$scene_errors ? 'FAIL' : 'PASS', $reports
+		or die "write stdout: $!\n";
+	$ok_all &&= !@$scene_errors;
+}
+my $number = 0;
+foreach my $c (@$captures) {
+	my ($ref, $mom_ref) = reference($c);
+	my ($ok, $rms_error, $report_error) = compare_power($c, $ref);
+	$ok_all &&= $ok;
+	printf "Frame %d: FFT%d, chirps=%d, ROI=%d..%d, bin=%.6f cm, DSP=%d ticks (%.3f ms nominal)\n",
+		@$c{qw(frame n chirps first last)}, 100 * $c->{spacing}, $c->{ticks}, 1000 * $c->{ticks} / $c->{hz}
+		or die "write stdout: $!\n";
+	printf "  integrity: PASS; RESUME record: %s\n", $c->{resumed} ? 'seen' : 'not seen'
+		or die "write stdout: $!\n";
+	my $p = $c->{derived};
+	printf "  BGTD v%d: %s, register SHA-256=%s\n", $c->{version}, $c->{name} // 'unclassified', $c->{id}
+		or die "write stdout: $!\n";
+	printf "  nominal RF: fs=%u Hz, TX DAC=%u, gain=%u+%u dB, HPF=%u kHz, AAF=%u\n",
+		$p->{sample_rate_hz}->numify(), @$p{qw(tx_dac first_gain_db vga_db hpf_khz aaf)}
+		or die "write stdout: $!\n";
+	foreach my $j (0 .. $c->{chirps} - 1) {
+		my ($lo, $hi, $total, $zero, $full) = @{$c->{stats}[$j]};
+		printf "  chirp %d: min=%d max=%d mean=%.4f rails=%d/%d\n", $j, $lo, $hi, $total / $c->{n}, $zero, $full
+			or die "write stdout: $!\n";
+	}
+	my $k = $c->{first};
+	foreach my $i ($c->{first} + 1 .. $c->{last}) {
+		$k = $i if ($c->{power}[$i] > $c->{power}[$k]);
+	}
+	if ($c->{power}[$k]) {
+		printf "  strongest ROI bin=%d, range=%.4f m, power=%.9g ADC LSB^2\n",
+			$k, $k * $c->{spacing}, $c->{power}[$k] / POWER_SCALE or die "write stdout: $!\n";
+	} else {
+		print "  ROI all zero (no strongest nonzero bin)\n" or die "write stdout: $!\n";
+	}
+	printf "  Float64 regression: %s, max RMS-amplitude error=%.3f Q31 counts, " .
+		"max report error=%d (ADC LSB^2 * 1024)\n",
+		$ok ? 'PASS' : 'FAIL', $rms_error, $report_error or die "write stdout: $!\n";
+	if ($c->{version} == 3) {
+		my ($mom_ok, $ce, $ke, $de) = compare_moments($c, $mom_ref);
+		printf "  Float64 moments: %s, max amplitude errors C/K/D=%.3f/%.3f/%.3f Q31 counts\n",
+			$mom_ok ? 'PASS' : 'FAIL', $ce, $ke, $de or die "write stdout: $!\n";
+		$ok &&= $mom_ok;
+		$ok_all &&= $mom_ok;
+	}
+	$number++;
+	if ($peaks || $check_peaks) {
+		my $result = BGT60::Peaks::reference($c);
+		printf "  DISTANCE reference: %d candidates\n", scalar(@$result) or die "write stdout: $!\n";
+		if (defined($out_dir)) {
+			my $stem = sprintf('%s/capture_%03d_frame_%d', $out_dir, $number, $c->{frame});
+			BGT60::Peaks::export_csv("${stem}_peaks.csv", $result);
+		}
+	}
+	export_capture($c, $ref, $mom_ref, $out_dir, $number) if defined($out_dir);
+	if ($characterize) {
+		my $result = BGT60::Characterize::characterize_capture($c, $number, $ok, $gate);
+		my $stem = sprintf('%s/capture_%03d_frame_%d', $out_dir, $number, $c->{frame});
+		my $row = $result->{summary};
+		BGT60::Characterize::export_characterization($stem, $c, $result);
+		push @comparison, $row;
+		printf "  ADC characterization: AC RMS=%.3f LSB, headroom=%d/%d codes, rails=%.3f%%, gate=%s\n",
+			@$row{qw(ac_rms_lsb low_headroom_codes high_headroom_codes rail_pct gate_status)}
+			or die "write stdout: $!\n";
+	}
+}
+BGT60::Characterize::write_comparison($out_dir, \@comparison) if $characterize;
+close(STDOUT) or die "close stdout: $!\n";
+exit($ok_all ? 0 : 1);
+
+sub usage {
+	my $status = shift();
+	my $fh = $status ? *STDERR : *STDOUT;
+
+	print $fh "Usage: bgt60-analyze LOG [--profiles FILE] [--peaks|--check-peaks] [--check-energy|--check-space] " .
+		"[--out-dir DIR [--characterize [--gate-m MIN:MAX]]]\n"
+		or die "write usage: $!\n";
+	exit $status;
+}
+
+sub decimal {
+	my $token = shift();
+
+	BGT60::Model::check(scalar($token =~ /\A[0-9]+\z/), 'expected unsigned decimal');
+	BGT60::Model::check($token <= 0xFFFFFFFF, 'decimal exceeds uint32_t');
+	return 0 + $token;
+}
+
+sub hex_values {
+	my ($token, $width, $count) = @_;
+
+	BGT60::Model::check(length($token) == $width * $count && scalar($token =~ /\A[0-9A-Fa-f]+\z/),
+		'bad hex payload length or character');
+	# Preserve all 64 bits as a UV, including 0x8000000000000000.
+	return unpack('Q>*', pack('H*', $token)) if ($width == 16);
+	return map { hex($_) } $token =~ /(.{$width})/g;
+}
+
+sub fnv_bytes {
+	my $bytes = shift();
+	my $h = 2166136261;
+
+	foreach my $byte (unpack('C*', $bytes)) {
+		$h = (($h ^ $byte) * 16777619) & 0xFFFFFFFF;
+	}
+	return $h;
+}
+
+sub fnv1a {
+	my ($values, $width) = @_;
+
+	return fnv_bytes(pack($width == 2 ? 'v*' : 'Q<*', @$values));
+}
+
+sub metadata_hash {
+	my $c = shift();
+
+	return fnv_bytes(pack('V*', @$c{qw(version frame n chirps first last hz ticks)}) . $c->{id} .
+		pack('V', $c->{clock}) . pack('Q<*', @{$c->{bin}}) . pack('V*', @{$c->{dsp}}, @{$c->{registers}}));
+}
+
+sub chirp_stats {
+	my $values = shift();
+
+	return [List::Util::min(@$values), List::Util::max(@$values), List::Util::sum(@$values),
+		scalar(grep($_ == 0, @$values)), scalar(grep($_ == 4095, @$values))];
+}
+
+sub validate_end {
+	my ($c, $fields) = @_;
+
+	BGT60::Model::check(@$fields == ($c->{version} == 3 ? 5 : 4), 'bad END record');
+	BGT60::Model::check(defined($c->{derived}), 'missing metadata');
+	my $hash = metadata_hash($c);
+	BGT60::Model::check($hash == (hex_values($fields->[3], 8, 1))[0], 'metadata FNV-1a mismatch');
+	$c->{metadata_hash} = sprintf('%08X', $hash);
+	BGT60::Model::check(decimal($fields->[0]) == $c->{frame}, 'END frame mismatch');
+	BGT60::Model::check(@{$c->{stats}} == $c->{chirps} && @{$c->{adc}} == $c->{n} * $c->{chirps} &&
+		@{$c->{power}} == $c->{n} / 2, 'missing C/A/P records');
+	BGT60::Model::check(fnv1a($c->{adc}, 2) == (hex_values($fields->[1], 8, 1))[0], 'ADC FNV-1a mismatch');
+	BGT60::Model::check(fnv1a($c->{power}, 8) == (hex_values($fields->[2], 8, 1))[0], 'power FNV-1a mismatch');
+	if ($c->{version} == 3) {
+		BGT60::Model::check(@{$c->{moments}} == $c->{n} / 2, 'missing M records');
+		my $bytes = join('', map { pack('q<q<Q<Q<', @$_) } @{$c->{moments}});
+		my $hash = fnv_bytes($bytes);
+		BGT60::Model::check($hash == (hex_values($fields->[4], 8, 1))[0], 'moments FNV-1a mismatch');
+		$c->{moments_hash} = sprintf('%08X', $hash);
+		validate_moments($c);
+	}
+	foreach my $j (0 .. $c->{chirps} - 1) {
+		my $start = $j * $c->{n};
+		my $stats = chirp_stats([@{$c->{adc}}[$start .. $start + $c->{n} - 1]]);
+		BGT60::Model::check(join(',', @$stats) eq join(',', @{$c->{stats}[$j]}),
+			"chirp $j: statistics mismatch");
+	}
+}
+
+# Check exact integer relationships without reproducing the firmware's split arithmetic.
+sub validate_moments {
+	my $c = shift();
+	my $m = $c->{chirps};
+	my $m2 = $m * $m;
+	my $limit = Math::BigInt->new('9223372036854775808');
+
+	foreach my $i (0 .. $#{$c->{moments}}) {
+		my ($re, $im, $k, $d) = @{$c->{moments}[$i]};
+		my $num = Math::BigInt->new($re)->bpow(2)->badd(Math::BigInt->new($im)->bpow(2));
+		my $expected = $num->copy()->bdiv($m2);
+		BGT60::Model::check($expected->bcmp("$k") == 0, "bin $i: coherent power inconsistent with sums");
+		# P1 loses up to M-1 whole units in total. The omitted fractional
+		# remainder is not on the wire, so check the possible variance interval.
+		my $pmin = Math::BigInt->new($c->{power}[$i]);
+		my $pmax = $pmin->copy()->badd($m - 1);
+		$pmax = $limit->copy() if ($pmax->bcmp($limit) > 0);
+		my $dmin = $pmin->bmul($m2)->bsub($num)->bdiv($m2);
+		my $dmax = $pmax->bmul($m2)->bsub($num)->bdiv($m2);
+		BGT60::Model::check($dmin->bcmp("$d") <= 0 && $dmax->bcmp("$d") >= 0 && ($m != 1 || $d == 0),
+			"bin $i: variance inconsistent with power and sums");
+	}
+}
+
+sub parse_log {
+	my ($text, $names) = @_;
+	my (@captures, @errors);
+	my ($active, $pending_resume);
+	my $lineno = 0;
+
+	foreach my $line (split(/\r\n|\n|\r/, $text)) {
+		$lineno++;
+		next unless ($line =~ /\bBGTD\s+(.+)/);
+		my ($kind, @fields) = split(' ', $1);
+		next unless defined($kind);
+		local $@;
+		my $ok = eval {
+			if ($kind eq 'BEGIN') {
+				$pending_resume = undef;
+				if (defined($active)) {
+					push @errors, "line $lineno: incomplete capture from line $active->{line}";
+				}
+				$active = undef;
+				BGT60::Model::check(@fields == 8, 'bad BEGIN record');
+				my ($v, $frame, $n, $chirps, $first, $last, $hz, $ticks) = map { decimal($_) } @fields;
+				BGT60::Model::check($v == 2 || $v == 3, 'unsupported protocol version');
+				BGT60::Model::check(($n == 256 || $n == 512) && $chirps > 0 &&
+					$chirps <= 2 * BGT60::Model::FIFO_WORDS() / $n &&
+					!($chirps & ($chirps - 1)), 'unsupported geometry');
+				BGT60::Model::check($first >= 1 && $first <= $last && $last < $n / 2 &&
+					$last - $first >= 2 && $hz > 0, 'bad ROI or tick frequency');
+				$active = {version => $v, frame => $frame, n => $n, chirps => $chirps, first => $first,
+					last => $last, hz => $hz, ticks => $ticks, line => $lineno,
+					stats => [], adc => [], power => [], moments => [], resumed => 0};
+				$active->{registers} = [];
+			} elsif ($kind eq 'ARMED' || $kind eq 'BUSY') {
+				# Asynchronous acknowledgements do not affect capture integrity.
+			} elsif ($kind eq 'RESUME') {
+				BGT60::Model::check(@fields == 1, 'bad RESUME record');
+				my $frame = decimal($fields[0]);
+				if (defined($pending_resume) && $pending_resume->{frame} == $frame) {
+					$pending_resume->{resumed} = 1;
+				}
+				$pending_resume = undef;
+			} elsif ($kind eq 'ABORT' || $kind eq 'ERROR') {
+				$pending_resume = undef;
+				if (defined($active)) {
+					push @errors, "line $lineno: capture from line $active->{line} aborted";
+					$active = undef;
+				}
+			} elsif ($kind eq 'ID' || $kind eq 'RF' || $kind eq 'DSP' || $kind eq 'R') {
+				BGT60::Model::check(defined($active),
+					"unexpected $kind record");
+				metadata_record($active, $kind, \@fields);
+			} elsif ($kind eq 'C' || $kind eq 'A' || $kind eq 'P' || $kind eq 'M' || $kind eq 'END') {
+				BGT60::Model::check(defined($active), "orphan $kind record");
+				if ($kind eq 'END') {
+					validate_end($active, \@fields);
+					$active->{end_line} = $lineno;
+					$active->{name} = $names->{$active->{id}};
+					push @captures, $active;
+					$pending_resume = $active;
+					$active = undef;
+				} else {
+					capture_record($active, $kind, \@fields);
+				}
+			} else {
+				BGT60::Model::check(!defined($active), "unknown BGTD record $kind");
+			}
+			1;
+		};
+		if (!$ok) {
+			my $error = $@;
+			$error =~ s/\s+\z//;
+			push @errors, "line $lineno: $error";
+			$active = undef;
+			$pending_resume = undef;
+		}
+	}
+	push @errors, "EOF: incomplete capture from line $active->{line}" if defined($active);
+	return (\@captures, \@errors);
+}
+
+sub validate_metadata {
+	my $c = shift();
+	my $words = $c->{registers};
+
+	BGT60::Model::check(BGT60::Registers::register_sha($words) eq $c->{id}, 'register SHA-256 mismatch');
+	my $p = BGT60::Registers::derive($words);
+	BGT60::Model::check($p->{sys_clk_hz} == $c->{clock} && $p->{n} == $c->{n} && $p->{m} == $c->{chirps} &&
+		$p->{chirp_shift} == $c->{dsp}[3], 'register geometry or DSP shift mismatch');
+	# Require the canonical reduced fraction from the same exact register model.
+	my ($num, $den) = @{$c->{bin}};
+	my $bin = $p->{bin_m};
+	BGT60::Model::check("$num" eq $bin->numerator()->bstr() && "$den" eq $bin->denominator()->bstr(),
+		'register range-bin spacing mismatch');
+	$c->{derived} = $p;
+	$c->{spacing} = $bin->numify();
+}
+
+sub metadata_record {
+	my ($c, $kind, $fields) = @_;
+
+	BGT60::Model::check(!defined($c->{derived}) && !@{$c->{stats}}, 'metadata after register block');
+	if ($kind eq 'ID') {
+		BGT60::Model::check(!defined($c->{id}) && @$fields == 1 && scalar($fields->[0] =~ /\A[0-9a-f]{64}\z/),
+			'bad ID record or order');
+		$c->{id} = $fields->[0];
+	} elsif ($kind eq 'RF') {
+		BGT60::Model::check(defined($c->{id}) && !defined($c->{clock}) && @$fields == 2,
+			'bad RF record or order');
+		$c->{clock} = decimal($fields->[0]);
+		BGT60::Model::check($c->{clock} == BGT60::Model::F(), 'unsupported nominal radar clock');
+		$c->{bin} = [hex_values($fields->[1], 16, 2)];
+		BGT60::Model::check($c->{bin}[0] > 0 && $c->{bin}[1] > 0, 'invalid range-bin fraction');
+	} elsif ($kind eq 'DSP') {
+		BGT60::Model::check(defined($c->{clock}) && !defined($c->{dsp}) && @$fields == 4,
+			'bad DSP record or order');
+		my ($contract, $adc_shift, $power_shift, $chirp_shift) = map { decimal($_) } @$fields;
+		BGT60::Model::check($contract == DSP_CONTRACT && $adc_shift == ADC_SCALE_SHIFT &&
+			$power_shift == POWER_SCALE_SHIFT && $chirp_shift <= 4 && (1 << $chirp_shift) == $c->{chirps},
+			'unsupported DSP contract or scale');
+		$c->{dsp} = [$contract, $adc_shift, $power_shift, $chirp_shift];
+	} else {
+		my $words = $c->{registers};
+		BGT60::Model::check(defined($c->{dsp}) && @$fields == 2 && decimal($fields->[0]) == @$words &&
+			@$words + REGISTER_ROW_WORDS <= REGISTER_COUNT, 'bad register row or offset');
+		push @$words, hex_values($fields->[1], 8, REGISTER_ROW_WORDS);
+		validate_metadata($c) if (@$words == REGISTER_COUNT);
+	}
+}
+
+sub capture_record {
+	my ($c, $kind, $fields) = @_;
+	my ($stats, $adc, $power) = @$c{qw(stats adc power)};
+
+	BGT60::Model::check(defined($c->{derived}), 'missing metadata before data');
+	if ($kind eq 'C') {
+		BGT60::Model::check(@$fields == 6 && !@$adc && !@$power, 'bad C record or order');
+		my ($j, $lo, $hi, $total, $zero, $full) = map { decimal($_) } @$fields;
+		BGT60::Model::check($j == @$stats && $j < $c->{chirps}, 'unexpected C index');
+		BGT60::Model::check($lo <= $hi && $hi <= 4095 && $total <= $c->{n} * 4095 && $zero + $full <= $c->{n},
+			'bad chirp stats');
+		push @$stats, [$lo, $hi, $total, $zero, $full];
+	} elsif ($kind eq 'A') {
+		BGT60::Model::check(@$fields == 2 && @$stats == $c->{chirps} && !@$power, 'bad A record or order');
+		BGT60::Model::check(decimal($fields->[0]) == @$adc && @$adc + 16 <= $c->{n} * $c->{chirps},
+			'unexpected ADC offset');
+		push @$adc, hex_values($fields->[1], 3, 16);
+	} elsif ($kind eq 'P') {
+		BGT60::Model::check(@$fields == 2 && @$adc == $c->{n} * $c->{chirps}, 'bad P record or order');
+		BGT60::Model::check(decimal($fields->[0]) == @$power && @$power + 4 <= $c->{n} / 2,
+			'unexpected power offset');
+		my @values = hex_values($fields->[1], 16, 4);
+		BGT60::Model::check(!grep($_ > POWER_MAX, @values), 'power exceeds Q31 bound');
+		push @$power, @values;
+	} else {
+		my $mom = $c->{moments};
+		BGT60::Model::check($c->{version} == 3 && @$fields == 2 && @$power == $c->{n} / 2,
+			'bad M record or order');
+		BGT60::Model::check(decimal($fields->[0]) == @$mom && @$mom < $c->{n} / 2, 'unexpected moments offset');
+		my ($re, $im, $k, $d) = hex_values($fields->[1], 16, 4);
+		# Interpret the first two 64-bit words as signed two's-complement.
+		($re, $im) = unpack('q>q>', pack('Q>Q>', $re, $im));
+		my $min = -2147483648 * $c->{chirps};
+		my $max = 2147483647 * $c->{chirps};
+		BGT60::Model::check($re >= $min && $re <= $max && $im >= $min && $im <= $max &&
+			$k <= POWER_MAX && $d <= POWER_MAX, 'moments exceed Q31 bounds');
+		push @$mom, [$re, $im, $k, $d];
+	}
+}
+
+sub fft {
+	my $real = shift();
+	my $n = @$real;
+	my @imag = (0) x $n;
+	my $j = 0;
+
+	# Independent radix-2 DIT FFT; no CMSIS code or tables.
+	foreach my $i (1 .. $n - 1) {
+		my $bit = $n >> 1;
+		while ($j & $bit) {
+			$j ^= $bit;
+			$bit >>= 1;
+		}
+		$j ^= $bit;
+		@$real[$i, $j] = @$real[$j, $i] if ($i < $j);
+	}
+	for (my $size = 2; $size <= $n; $size *= 2) {
+		my $half = $size >> 1;
+		my @cos = map { cos(-2 * PI * $_ / $size) } 0 .. $half - 1;
+		my @sin = map { sin(-2 * PI * $_ / $size) } 0 .. $half - 1;
+		for (my $base = 0; $base < $n; $base += $size) {
+			foreach my $k (0 .. $half - 1) {
+				my ($i, $j) = ($base + $k, $base + $k + $half);
+				my $vr = $real->[$j] * $cos[$k] - $imag[$j] * $sin[$k];
+				my $vi = $real->[$j] * $sin[$k] + $imag[$j] * $cos[$k];
+				($real->[$i], $real->[$j]) = ($real->[$i] + $vr, $real->[$i] - $vr);
+				($imag[$i], $imag[$j]) = ($imag[$i] + $vi, $imag[$i] - $vi);
+			}
+		}
+	}
+	return ($real, \@imag);
+}
+
+sub reference {
+	my $c = shift();
+	my $n = $c->{n};
+	my @win = map { 0.54 - 0.46 * cos(2 * PI * $_ / ($n - 1)) } 0 .. $n - 1;
+	my $scale = Q31_SCALE / $n;
+	my @result = (0) x ($n / 2);
+	my (@real, @imag, @moments);
+
+	foreach my $j (0 .. $c->{chirps} - 1) {
+		my @a = @{$c->{adc}}[$j * $n .. ($j + 1) * $n - 1];
+		my $mean = List::Util::sum(@a) / $n;
+		my ($re, $im) = fft([map { ($a[$_] - $mean) * $win[$_] } 0 .. $n - 1]);
+		foreach my $k (0 .. $n / 2 - 1) {
+			my ($r, $i) = ($re->[$k] * $scale, $im->[$k] * $scale);
+			$result[$k] += ($r * $r + $i * $i) / $c->{chirps};
+			if ($c->{version} == 3) {
+				$real[$k][$j] = $r;
+				$imag[$k][$j] = $i;
+			}
+		}
+	}
+	if ($c->{version} == 3) {
+		my $m = $c->{chirps};
+		foreach my $k (0 .. $n / 2 - 1) {
+			my $re = List::Util::sum(@{$real[$k]}) / $m;
+			my $im = List::Util::sum(@{$imag[$k]}) / $m;
+			my $d = 0;
+			foreach my $j (0 .. $m - 1) {
+				$d += (($real[$k][$j] - $re) ** 2 + ($imag[$k][$j] - $im) ** 2) / $m;
+			}
+			push @moments, [$re, $im, $re * $re + $im * $im, $d];
+		}
+	}
+	return (\@result, \@moments);
+}
+
+sub compare_power {
+	my ($c, $ref) = @_;
+	my ($rms_error, $report_error, $ok) = (0, 0, 1);
+
+	foreach my $k (0 .. $#$ref) {
+		my ($p, $r) = ($c->{power}[$k], $ref->[$k]);
+		$rms_error = List::Util::max($rms_error, abs(sqrt($p) - sqrt($r)));
+		my $expected = int($r / (1 << 26) + 0.5);
+		my $error = abs((($p + (1 << 25)) >> 26) - $expected);
+		$report_error = List::Util::max($report_error, $error);
+		$ok &&= $error <= 3 + $expected / 10000;
+	}
+	return ($ok && $rms_error <= 512, $rms_error, $report_error);
+}
+
+sub compare_moments {
+	my ($c, $ref) = @_;
+	my ($ce, $ke, $de) = (0, 0, 0);
+	my $m = $c->{chirps};
+
+	foreach my $i (0 .. $#$ref) {
+		my ($re, $im, $k, $d) = @{$c->{moments}[$i]};
+		my ($rr, $ri, $rk, $rd) = @{$ref->[$i]};
+		$ce = List::Util::max($ce, sqrt(($re / $m - $rr) ** 2 + ($im / $m - $ri) ** 2));
+		$ke = List::Util::max($ke, abs(sqrt($k) - sqrt($rk)));
+		$de = List::Util::max($de, abs(sqrt($d) - sqrt($rd)));
+	}
+	return ($ce <= 512 && $ke <= 512 && $de <= 512, $ce, $ke, $de);
+}
+
+sub db {
+	my $power = shift();
+
+	return $power > 0 ? 10 * POSIX::log10($power / POWER_SCALE) : -POSIX::HUGE_VAL();
+}
+
+sub write_file {
+	my ($path, $data) = @_;
+
+	open(my $fh, '>:raw', $path) or die "open $path: $!\n";
+	print $fh $data or die "write $path: $!\n";
+	close($fh) or die "close $path: $!\n";
+}
+
+sub write_svg {
+	my ($path, $c, $ref) = @_;
+	my ($width, $height, $left, $top, $right, $bottom) = (1000, 480, 85, 55, 975, 410);
+	my @actual_db = map { db($_) } @{$c->{power}};
+	my @ref_db = map { db($_) } @$ref;
+	my @finite = grep { POSIX::isfinite($_) } @actual_db, @ref_db;
+	my $ymax = 10 * POSIX::ceil((@finite ? List::Util::max(@finite) : 0) / 10);
+	my $ymin = List::Util::max($ymax - 140, 10 * POSIX::floor((@finite ? List::Util::min(@finite) : -10) / 10));
+
+	$ymin -= 10 if ($ymin == $ymax);
+	my $x = sub { return $left + ($right - $left) * shift() / ($c->{n} / 2 - 1); };
+	my $y = sub {
+		return $bottom - ($bottom - $top) *
+			(List::Util::max($ymin, List::Util::min($ymax, shift())) - $ymin) / ($ymax - $ymin);
+	};
+	my @lines = ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$width\" height=\"$height\" " .
+		"viewBox=\"0 0 $width $height\">", '<rect width="100%" height="100%" fill="white"/>',
+		'<g font-family="sans-serif" font-size="13" fill="#222">',
+		"<text x=\"$left\" y=\"24\" font-size=\"18\">" .
+		"BGTD frame $c->{frame}: FFT$c->{n} mean range power</text>",
+		sprintf('<rect x="%.2f" y="%d" width="%.2f" height="%d" fill="#e9eef4"/>',
+			$x->($c->{first}), $top, $x->($c->{last}) - $x->($c->{first}), $bottom - $top));
+	foreach my $i (0 .. 4) {
+		my $level = $ymin + ($ymax - $ymin) * $i / 4;
+		my $yy = $y->($level);
+		push @lines, sprintf('<path d="M %d %.2f H %d" stroke="#ddd"/>', $left, $yy, $right),
+			sprintf('<text x="%d" y="%.2f" text-anchor="end">%.1f</text>', $left - 8, $yy + 4, $level);
+	}
+	foreach my $i (0 .. 8) {
+		my $k = ($c->{n} / 2 - 1) * $i / 8;
+		push @lines, sprintf('<text x="%.2f" y="%d" text-anchor="middle">%.2f</text>',
+			$x->($k), $bottom + 20, $k * $c->{spacing});
+	}
+	foreach my $series ([\@actual_db, '#1565c0', ''], [\@ref_db, '#d95f02', ' stroke-dasharray="5 4"']) {
+		my ($values, $color, $dash) = @$series;
+		my $points = join(' ', map { sprintf('%.2f,%.2f', $x->($_), $y->($values->[$_])) } 0 .. $#$values);
+		push @lines, "<polyline points=\"$points\" fill=\"none\" stroke=\"$color\" stroke-width=\"1.5\"$dash/>";
+	}
+	push @lines, "<path d=\"M $left $top V $bottom H $right\" fill=\"none\" stroke=\"#333\"/>",
+		sprintf('<text x="%d" y="%d" text-anchor="middle">Nominal range (m)</text>',
+			int(($left + $right) / 2), $bottom + 44),
+		sprintf('<text transform="translate(20 %d) rotate(-90)" text-anchor="middle">' .
+			'dB re ADC LSB&#178;</text>',
+			int(($top + $bottom) / 2)),
+		"<text x=\"$left\" y=\"43\" fill=\"#1565c0\">Q31</text>",
+		sprintf('<text x="%d" y="43" fill="#d95f02">Float64</text>', $left + 60),
+		sprintf('<text x="%d" y="43">Shaded: ROI; zero and below floor shown at %d dB</text>',
+			$left + 145, $ymin),
+		'</g></svg>';
+	write_file($path, join("\n", @lines));
+}
+
+sub float_text {
+	my $v = shift();
+
+	return '-inf' if ($v == -POSIX::HUGE_VAL());
+	return sprintf('%.17g', $v);
+}
+
+sub export_moments {
+	my ($stem, $c, $ref) = @_;
+	my $m = $c->{chirps};
+	my $csv = 'bin,range_m,in_roi,sum_re_raw,sum_im_raw,coherent_power_raw,variance_raw,' .
+		'mean_re_adc_lsb,mean_im_adc_lsb,coherent_power_adc_lsb2,variance_adc_lsb2,' .
+		'float64_mean_re_adc_lsb,float64_mean_im_adc_lsb,float64_coherent_power_adc_lsb2,' .
+		'float64_variance_adc_lsb2,complex_error_q31_counts,' .
+		"coherent_error_q31_counts,variance_error_q31_counts\r\n";
+
+	foreach my $i (0 .. $#$ref) {
+		my ($re, $im, $k, $d) = @{$c->{moments}[$i]};
+		my ($rr, $ri, $rk, $rd) = @{$ref->[$i]};
+		my $in_roi = $i >= $c->{first} && $i <= $c->{last} ? 1 : 0;
+		$csv .= join(',', $i, float_text($i * $c->{spacing}), $in_roi, $re, $im, $k, $d,
+			map { float_text($_) } ($re / ($m * Q31_SCALE), $im / ($m * Q31_SCALE),
+				$k / POWER_SCALE, $d / POWER_SCALE, $rr / Q31_SCALE, $ri / Q31_SCALE,
+				$rk / POWER_SCALE, $rd / POWER_SCALE,
+				sqrt(($re / $m - $rr) ** 2 + ($im / $m - $ri) ** 2),
+				abs(sqrt($k) - sqrt($rk)), abs(sqrt($d) - sqrt($rd)))) . "\r\n";
+	}
+	write_file("${stem}_moments.csv", $csv);
+}
+
+sub export_capture {
+	my ($c, $ref, $mom_ref, $out, $number) = @_;
+	my $stem = sprintf('%s/capture_%03d_frame_%d', $out, $number, $c->{frame});
+	my $adc = "chirp,sample,adc\r\n";
+	my $power = 'bin,range_m,in_roi,q31_power_raw,power_adc_lsb2,db_adc_lsb2,' .
+		"float64_power_adc_lsb2,float64_db_adc_lsb2,rms_error_q31_counts\r\n";
+
+	foreach my $i (0 .. $#{$c->{adc}}) {
+		$adc .= join(',', int($i / $c->{n}), $i % $c->{n}, $c->{adc}[$i]) . "\r\n";
+	}
+	foreach my $k (0 .. $#$ref) {
+		my ($p, $r) = ($c->{power}[$k], $ref->[$k]);
+		my $in_roi = $k >= $c->{first} && $k <= $c->{last} ? 1 : 0;
+		$power .= join(',', $k, float_text($k * $c->{spacing}), $in_roi, $p,
+			map { float_text($_) } ($p / POWER_SCALE, db($p), $r / POWER_SCALE, db($r),
+				abs(sqrt($p) - sqrt($r)))) .
+			"\r\n";
+	}
+	write_file("${stem}_adc.csv", $adc);
+	write_file("${stem}_power.csv", $power);
+	write_svg("${stem}_power.svg", $c, $ref);
+	my $rf = BGT60::Registers::manifest($c->{name} // 'unclassified', $c->{registers}, undef);
+	$rf->{status} = 'captured-unqualified';
+	my $data = {protocol => $c->{version}, frame => $c->{frame}, roi_first => $c->{first}, roi_last => $c->{last},
+		tick_hz => $c->{hz}, dsp_ticks => $c->{ticks}, resume_seen => $c->{resumed},
+		metadata_fnv1a => $c->{metadata_hash}, dsp => {contract => $c->{dsp}[0],
+		adc_scale_shift => $c->{dsp}[1], power_scale_shift => $c->{dsp}[2],
+		chirp_shift => $c->{dsp}[3]},
+		rf => $rf};
+	if ($c->{version} == 3) {
+		$data->{moments_fnv1a} = $c->{moments_hash};
+		export_moments($stem, $c, $mom_ref);
+	}
+	write_file("${stem}_meta.json", JSON::PP->new()->allow_bignum()->canonical()->pretty()->encode($data));
+}

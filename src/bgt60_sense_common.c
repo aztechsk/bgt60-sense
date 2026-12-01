@@ -2,13 +2,12 @@
  * bgt60_sense_common.c
  *
  * Author: Jan Rusnak.
- * (c) 2025 AZTech.
+ * (c) 2026 AZTech.
  */
 
 #include <FreeRTOS.h>
 #include <task.h>
 #include <string.h>
-#include <math.h>
 #include <gentyp.h>
 #include "sysconf.h"
 #include "bgt60_sense_common.h"
@@ -19,152 +18,30 @@
 #include "msgconf.h"
 #include "criterr.h"
 #include "tools.h"
-#include "fmalloc.h"
 #include "xensiv_bgt60trxx_platform.h"
 
-#if !defined(BGT60UTR_SPI_SCK_HZ) || BGT60UTR_SPI_SCK_HZ <= 0 || BGT60UTR_SPI_SCK_HZ >= 25000000
-#error "BGT60UTR_SPI_SCK_HZ must be positive and below 25 MHz for standard MISO"
+#if !defined(BGT60UTR_SPI_SCK_HZ) || BGT60UTR_SPI_SCK_HZ < 16000000 || BGT60UTR_SPI_SCK_HZ >= 25000000
+#error "BGT60UTR_SPI_SCK_HZ must be at least 16 MHz and below 25 MHz for standard MISO"
 #endif
 
 #if !defined(BGT60UTR_SPI_DLY_BCS_NS) || BGT60UTR_SPI_DLY_BCS_NS < 9
 #error "BGT60UTR_SPI_DLY_BCS_NS must be at least 9 ns"
 #endif
 
-#if BGT60_SENSE_PROFILE_512 == 1
-/*
-{
-    "device_config": {
-        "fmcw_single_shape": {
-            "rx_antennas": [1],
-            "tx_antennas": [1],
-            "tx_power_level": 31,
-            "if_gain_dB": 55,
-            "lower_frequency_Hz": 57400001000,
-            "upper_frequency_Hz": 62999998000,
-            "num_chirps_per_frame": 8,
-            "num_samples_per_chirp": 512,
-            "chirp_repetition_time_s": 0.00419988,
-            "frame_repetition_time_s": 0.0799223,
-            "sample_rate_Hz": 1000000
-        }
-    }
-}
-*/
-const uint32_t bgt60_sense_register_list[] = {
-	0x11c0e20UL,
-	0x3140210UL,
-	0x9e967fdUL,
-	0xb4805b4UL,
-	0xd1087ffUL,
-	0x11000000UL,
-	0x13000000UL,
-	0x15000000UL,
-	0x17d0d9e0UL,
-	0x19000000UL,
-	0x1b000000UL,
-	0x1d000000UL,
-	0x1f000960UL,
-	0x21003c51UL,
-	0x2314001fUL,
-	0x2500002aUL,
-	0x2d000490UL,
-	0x3b000480UL,
-	0x49000480UL,
-	0x57000480UL,
-	0x5911be0eUL,
-	0x5b5f7c0aUL,
-	0x5d007000UL,
-	0x5fbf3e1eUL,
-	0x619a7d58UL,
-	0x630000dfUL,
-	0x65001432UL,
-	0x67000200UL,
-	0x69000000UL,
-	0x6b000000UL,
-	0x6d000000UL,
-	0x6f3e6d10UL,
-	0x7f000100UL,
-	0x8f000100UL,
-	0x9f000100UL,
-	0xa10a0000UL,
-	0xad000000UL,
-	0xb7000000UL,
-	0xbf000400UL,
-	0xc1000827UL,
-};
-#else
-/*
-{
-  "device_config": {
-    "fmcw_single_shape": {
-      "rx_antennas": [1],
-      "tx_antennas": [1],
-      "tx_power_level": 31,
-      "if_gain_dB": 55,
-      "lower_frequency_Hz": 57400001000,
-      "upper_frequency_Hz": 62999998000,
-      "num_chirps_per_frame": 4,
-      "num_samples_per_chirp": 256,
-      "chirp_repetition_time_s": 0.00419988,
-      "frame_repetition_time_s": 0.0799223,
-      "sample_rate_Hz": 1000000
-    }
-  }
-}
-*/
-const uint32_t bgt60_sense_register_list[] = {
-	0x11c0e20UL,
-	0x3140210UL,
-	0x9e967fdUL,
-	0xb4805b4UL,
-	0xd1087ffUL,
-	0x11000000UL,
-	0x13000000UL,
-	0x15000000UL,
-	0x17d0d9e0UL,
-	0x19000000UL,
-	0x1b000000UL,
-	0x1d000000UL,
-	0x1f000960UL,
-	0x21003c51UL,
-	0x2314001fUL,
-	0x2500002aUL,
-	0x2d000490UL,
-	0x3b000480UL,
-	0x49000480UL,
-	0x57000480UL,
-	0x5911be0eUL,
-	0x5b650c0aUL,
-	0x5d003000UL,
-	0x5fbf3e1eUL,
-	0x6199fc70UL,
-	0x630001bbUL,
-	0x65000a32UL,
-	0x67000100UL,
-	0x69000000UL,
-	0x6b000000UL,
-	0x6d000000UL,
-	0x6f3f0d10UL,
-	0x7f000100UL,
-	0x8f000100UL,
-	0x9f000100UL,
-	0xa10a0000UL,
-	0xad000000UL,
-	0xb7000000UL,
-	0xbf000400UL,
-	0xc1000827UL,
-};
-#endif
+const uint32_t bgt60_sense_register_list[] = BGT60_RF_REGISTER_WORDS;
 
 _Static_assert(sizeof(bgt60_sense_register_list) / sizeof(bgt60_sense_register_list[0]) ==
-	XENSIV_BGT60TRXX_CONF_NUM_REGS, "BGT60UTR register count mismatch");
+	BGT60_RF_NUM_REGS, "BGT60UTR register count mismatch");
 
 #define SPI_SHORT_TRANS_MAX_BYTES 4U
 #define SPI_HAL_SHORT_TRANS SPI_HAL_POLL
 #define SPI_HAL_LONG_TRANS SPI_HAL_DMA
-#define SPI_FIFO_BUF_SIZE ((NUM_SAMPLES_PER_FRAME / XENSIV_BGT60TRXX_NUM_SAMPLES_FIFO_WORD) * \
-	XENSIV_BGT60TRXX_FIFO_WORD_SIZE_BYTES)
-#define SPI_BUF_SIZE (SPI_FIFO_BUF_SIZE < 4U ? 4U : SPI_FIFO_BUF_SIZE)
+#define SPI_BUF_SIZE BGT60_RF_SPI_BUFFER_BYTES
+
+_Static_assert(SPI_BUF_SIZE >= SPI_SHORT_TRANS_MAX_BYTES, "BGT60 SENSE short SPI buffer too small");
+_Static_assert(SPI_BUF_SIZE == BGT60_RF_FIFO_PAYLOAD_BYTES, "BGT60 SENSE SPI buffer mismatch");
+_Static_assert(BGT60_RF_FIFO_PAYLOAD_BYTES == BGT60_RF_FIFO_WORDS * XENSIV_BGT60TRXX_FIFO_WORD_SIZE_BYTES,
+	"BGT60 SENSE FIFO payload mismatch");
 
 static uint8_t spi_buf[SPI_BUF_SIZE];
 struct bgt60_sense_stats bgt60_sense_stats;
@@ -229,124 +106,6 @@ void bgt60_sense_irq_config(const struct bgt60utr_iface *iface, gpio_hal_isr_clb
 	gpio_hal_intr_config(ctrl, pin, GPIO_HAL_INTR_LEVEL_HIGH);
 	if (!gpio_hal_isr_registered(ctrl, cb)) {
 		gpio_hal_isr_register(ctrl, cb);
-	}
-}
-
-/**
- * gen_hamming_q15
- */
-static void gen_hamming_q15(q15_t *win, uint16_t n)
-{
-	for (uint16_t i = 0; i < n; i++) {
-		float w = 0.54F - 0.46F * cosf(2.0F * 3.14159265F * i / (n - 1));
-		win[i] = (q15_t) (w * 32767.0F);
-	}
-}
-
-/**
- * bgt60_sense_init_radar_q15
- */
-void bgt60_sense_init_radar_q15(struct radar_q15 *ctx)
-{
-	memset(ctx, 0, sizeof(*ctx));
-	ctx->min_range_m = BGT60_SENSE_MIN_RANGE_M;
-	ctx->max_range_m = BGT60_SENSE_MAX_RANGE_M;
-	ctx->fft_in = pvPortMalloc(FFT_SAMPLES * sizeof(q15_t));
-	if (!ctx->fft_in) {
-		crit_err_exit(MALLOC_ERROR);
-	}
-	ctx->fft_out = pvPortMalloc(FFT_SAMPLES * 2 * sizeof(q15_t));
-	if (!ctx->fft_out) {
-		crit_err_exit(MALLOC_ERROR);
-	}
-	ctx->fft_mag = pvPortMalloc((FFT_SAMPLES / 2) * sizeof(q15_t));
-	if (!ctx->fft_mag) {
-		crit_err_exit(MALLOC_ERROR);
-	}
-	ctx->integrated = pvPortMalloc((FFT_SAMPLES / 2) * sizeof(q31_t));
-	if (!ctx->integrated) {
-		crit_err_exit(MALLOC_ERROR);
-	}
-	ctx->window = pvPortMalloc(FFT_SAMPLES * sizeof(q15_t));
-	if (!ctx->window) {
-		crit_err_exit(MALLOC_ERROR);
-	}
-	memset(ctx->fft_in, 0, FFT_SAMPLES * sizeof(q15_t));
-	memset(ctx->fft_out, 0, FFT_SAMPLES * 2 * sizeof(q15_t));
-	memset(ctx->fft_mag, 0, (FFT_SAMPLES / 2) * sizeof(q15_t));
-	memset(ctx->integrated, 0, (FFT_SAMPLES / 2) * sizeof(q31_t));
-	memset(ctx->window, 0, FFT_SAMPLES * sizeof(q15_t));
-	if (arm_rfft_init_q15(&ctx->rfft, FFT_SAMPLES, 0, 1) != ARM_MATH_SUCCESS) {
-		crit_err_exit(UNEXP_PROG_STATE);
-	}
-	gen_hamming_q15(ctx->window, FFT_SAMPLES);
-	float bandwidth = XENSIV_BGT60TRXX_CONF_END_FREQ_HZ - XENSIV_BGT60TRXX_CONF_START_FREQ_HZ;
-	ctx->bin_len = (3.0e8F / 2.0F) / bandwidth;
-	ctx->skip = (uint16_t) (ctx->min_range_m / ctx->bin_len) + 1;
-	ctx->max_bin = ctx->max_range_m / ctx->bin_len;
-	const uint16_t max_valid_bin = (FFT_SAMPLES / 2) - 1;
-	if (ctx->skip == 0) {
-		ctx->skip = 1;
-	}
-	if (ctx->skip > max_valid_bin) {
-		ctx->skip = (max_valid_bin > 1) ? (max_valid_bin - 1) : 1;
-	}
-	if (ctx->max_bin > max_valid_bin) {
-		ctx->max_bin = max_valid_bin;
-	}
-	if (ctx->max_bin <= ctx->skip + 2) {
-		ctx->max_bin = ctx->skip + 2;
-		if (ctx->max_bin > max_valid_bin) {
-			ctx->max_bin = max_valid_bin;
-		}
-	}
-	msg(INF, "BGT60UTR: FFT%u, %u chirps, bin_cm: %.2f, ROI_cm: %.1f-%.1f\n",
-	    FFT_SAMPLES, NUM_CHIRPS, ctx->bin_len * 100.0F, ctx->skip * ctx->bin_len * 100.0F,
-	    ctx->max_bin * ctx->bin_len * 100.0F);
-}
-
-/**
- * bgt60_sense_process_frame
- */
-void bgt60_sense_process_frame(struct radar_q15 *ctx, const uint16_t *frame_data)
-{
-	int i;
-	int j;
-	const int half = FFT_SAMPLES / 2;
-	q31_t *acc = ctx->integrated;
-
-	for (i = 0; i < half; i++) {
-		acc[i] = 0;
-	}
-	for (j = 0; j < (int) NUM_CHIRPS; j++) {
-		const uint16_t *src = frame_data + (j * FFT_SAMPLES);
-		int32_t sum = 0;
-		int32_t avg;
-		for (i = 0; i < (int) FFT_SAMPLES; i++) {
-			sum += src[i];
-		}
-		avg = sum / FFT_SAMPLES;
-		for (i = 0; i < (int) FFT_SAMPLES; i++) {
-			int32_t d = src[i] - avg;
-			int32_t v = d * 8;
-			q31_t w;
-			if (v > 32767) {
-				v = 32767;
-			}
-			if (v < -32768) {
-				v = -32768;
-			}
-			w = ((q31_t) v * (q31_t) ctx->window[i] + (1 << 14)) >> 15;
-			ctx->fft_in[i] = (q15_t) w;
-		}
-		arm_rfft_q15(&ctx->rfft, ctx->fft_in, ctx->fft_out);
-		arm_cmplx_mag_q15(ctx->fft_out, ctx->fft_mag, FFT_SAMPLES / 2);
-		for (i = 0; i < half; i++) {
-			acc[i] += (q31_t) ctx->fft_mag[i];
-		}
-	}
-	for (i = 0; i < half; i++) {
-		acc[i] /= (q31_t) NUM_CHIRPS;
 	}
 }
 
@@ -520,4 +279,5 @@ void bgt60_sense_log_stats(void)
 	    snapshot.gsr0_err_cnt, snapshot.clk_err_cnt, snapshot.burst_err_cnt,
 	    snapshot.fou_err_cnt, (unsigned int) snapshot.last_gsr0);
 }
+
 #endif

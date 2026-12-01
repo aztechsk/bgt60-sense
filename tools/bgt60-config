@@ -1,0 +1,215 @@
+#!/usr/bin/env perl
+#
+# bgt60-config
+# Offline register and metadata generator; not a hardware configurator.
+#
+# Author: Jan Rusnak.
+# (c) 2026 AZTech.
+#
+
+use strict;
+use warnings;
+use FindBin ();
+use lib $FindBin::Bin;
+use Config ();
+use Getopt::Long ();
+use JSON::PP ();
+use BGT60::Model ();
+use BGT60::Registers ();
+
+my $root = "$FindBin::Bin/..";
+my ($profiles, $name, $design_file, $self_test, $check_generated, $help);
+my $format = 'json';
+
+Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
+Getopt::Long::GetOptions('profile=s' => \$name, 'design=s' => \$design_file, 'self-test' => \$self_test,
+	'check-generated' => \$check_generated, 'profiles=s' => \$profiles,
+	'root=s' => \$root, 'format=s' => \$format, 'help' => \$help) or usage(2);
+usage(0) if $help;
+usage(2) if (@ARGV || (defined($name) + defined($design_file) + !!$self_test + !!$check_generated) != 1 ||
+	($format ne 'json' && $format ne 'c') ||
+	((defined($design_file) || $check_generated || $self_test) && $format ne 'json') ||
+	(defined($profiles) && (defined($design_file) || $check_generated)));
+$profiles //= "$root/config/profiles.json";
+my $ok = eval {
+	BGT60::Model::check($Config::Config{ivsize} >= 8, '64-bit Perl integer support is required');
+	if (defined($design_file)) {
+		my $data = BGT60::Registers::design_profiles(BGT60::Registers::load_requests($design_file));
+		my $output = JSON::PP->new()->canonical()->pretty()->encode($data);
+		print $output or die "write stdout: $!\n";
+	} else {
+		my $data = BGT60::Registers::load_profiles($profiles);
+		if ($self_test) {
+			run_tests($data);
+		} elsif ($check_generated) {
+			check_generated($root, $data);
+		} else {
+			generate($data, $name, $format);
+		}
+	}
+	close(STDOUT) or die "close stdout: $!\n";
+	1;
+};
+if (!$ok) {
+	my $error = $@;
+	$error =~ s/\s+\z//;
+	print STDERR "bgt60-config: $error\n" or die "write stderr: $!\n";
+	exit 1;
+}
+
+sub usage {
+	my $status = shift();
+	my $fh = $status ? *STDERR : *STDOUT;
+
+	print $fh "Usage: bgt60-config (--profile NAME | --design FILE | --self-test | --check-generated)\n",
+		"       [--profiles FILE] [--root DIR] [--format json|c]\n"
+		or die "write usage: $!\n";
+	exit $status;
+}
+
+sub generate {
+	my ($profiles, $name, $format) = @_;
+
+	BGT60::Model::check(exists($profiles->{$name}), 'unknown profile');
+	my $profile = $profiles->{$name};
+	my $words = BGT60::Registers::profile_words($name, $profile);
+	my $output = $format eq 'c' ? BGT60::Registers::header($name, $words, $profile->{request}) :
+		manifest_json($name, $words, $profile->{request});
+	print $output or die "write stdout: $!\n";
+}
+
+sub manifest_json {
+	my ($name, $words, $req) = @_;
+
+	return JSON::PP->new()->allow_bignum()->canonical()->pretty()->encode(
+		BGT60::Registers::manifest($name, $words, $req));
+}
+
+sub check_generated {
+	my ($root, $profiles) = @_;
+	my @names = sort keys(%$profiles);
+
+	check_inventory("$root/src/profiles", 'h', \@names);
+	check_inventory("$root/config/generated", 'json', \@names);
+	foreach my $name (@names) {
+		my $words = BGT60::Registers::profile_words($name, $profiles->{$name});
+		my $path = "$root/src/profiles/$name.h";
+		BGT60::Model::check(BGT60::Model::read_file($path) eq
+			BGT60::Registers::header($name, $words, $profiles->{$name}{request}),
+			"stale generated file: $path");
+		$path = "$root/config/generated/$name.json";
+		BGT60::Model::check(BGT60::Model::read_file($path) eq
+			manifest_json($name, $words, $profiles->{$name}{request}),
+			"stale generated file: $path");
+	}
+	printf "GENERATED CHECK PASS: %d firmware headers, %d JSON manifests\n",
+		scalar(@names), scalar(@names) or die "write stdout: $!\n";
+}
+
+sub check_inventory {
+	my ($dir, $extension, $names) = @_;
+	my %expected = map { ("$_.$extension" => 1) } @$names;
+	my @entries;
+
+	opendir(my $dh, $dir) or die "opendir $dir: $!\n";
+	while (1) {
+		local $! = 0;
+		my $entry = readdir($dh);
+		if (!defined($entry)) {
+			die "readdir $dir: $!\n" if $!;
+			last;
+		}
+		push(@entries, $entry);
+	}
+	closedir($dh) or die "closedir $dir: $!\n";
+	foreach my $entry (sort @entries) {
+		next unless ($entry =~ /\.\Q$extension\E\z/i);
+		BGT60::Model::check(delete($expected{$entry}), "unexpected generated file: $dir/$entry");
+	}
+	foreach my $entry (sort keys(%expected)) {
+		BGT60::Model::check(0, "missing generated file: $dir/$entry");
+	}
+}
+
+sub rejected {
+	my $fn = shift();
+
+	local $@;
+	my $ok = eval { $fn->(); 1; };
+	BGT60::Model::check(!$ok, 'expected rejection');
+}
+
+sub run_tests {
+	my $profiles = shift();
+	my %requests = map { $_ => $profiles->{$_}{request} } keys(%$profiles);
+	my $a = BGT60::Model::defaults();
+	my $words = BGT60::Registers::candidate($a);
+	my %r = map { ($_ >> 25) => ($_ & 0xFFFFFF) } @$words;
+	my %golden = (0x01 => 0x140250, 0x06 => 0x70A3FF, 0x11 => 0x14040F, 0x12 => 0x18, 0x2E => 0x003000,
+		0x33 => 512, 0x30 => 0x9D9267, 0x31 => 193, 0x32 => 5281, 0x2C => 0x323E1E, 0x2D => 0x650C1D,
+		0x2F => 0xF2645B, 0x37 => 0x3E0D10, 0x60 => 0x0006AD, 0x00 => 0x1C0A20,
+		0x3F => 0, 0x47 => 0, 0x4F => 0, 0x56 => 0, 0x5B => 0);
+
+	BGT60::Model::check(!grep($r{$_} != $golden{$_}, keys(%golden)), 'lab-a golden words mismatch');
+	foreach my $name (sort keys(%requests)) {
+		my $req = $requests{$name};
+		my $w = BGT60::Registers::profile_words($name, $profiles->{$name});
+		my $p = BGT60::Registers::derive($w);
+		BGT60::Model::check(!grep($p->{$_} != $req->{$_}, qw(first_gain_db vga_db hpf_khz tx_dac aaf)),
+			'analog encoding mismatch');
+		BGT60::Model::check(BGT60::Registers::header($name, $w, $req) eq
+			BGT60::Registers::header($name, BGT60::Registers::candidate($req), $req),
+			'nondeterministic output');
+		my $v = BGT60::Registers::decode($w);
+		BGT60::Model::check(pack('N*', @{BGT60::Registers::encode($v)}) eq pack('N*', @$w),
+			'profile round-trip mismatch');
+		rejected(sub { BGT60::Registers::decode([reverse @$w]); });
+		my @changed = @$w;
+		$changed[0] &= ~(1 << 24);
+		rejected(sub { BGT60::Registers::decode(\@changed); });
+		$changed[0] = $w->[0] ^ 1;
+		rejected(sub { BGT60::Registers::decode(\@changed); });
+		rejected(sub { BGT60::Registers::profile_words($name, {parameters => $v}); });
+		my $tx = $v->{tx_dac} == 31 ? 30 : $v->{tx_dac} + 1;
+		rejected(sub {
+			BGT60::Registers::profile_words($name, {parameters => {%$v, tx_dac => $tx}, request => $req});
+		});
+	}
+	my $variants = 0;
+	foreach my $hp (20, 40, 80, 140, 160) {
+		foreach my $gain (18, 30) {
+			foreach my $vga (map { $_ * 5 } 0 .. 6) {
+				foreach my $tx (0, 31) {
+					my $req = {%$a, hpf_khz => $hp, first_gain_db => $gain, vga_db => $vga,
+						tx_dac => $tx, aaf => $variants % 2};
+					my $p = BGT60::Registers::derive(BGT60::Registers::candidate($req));
+					BGT60::Model::check(!grep($p->{$_} != $req->{$_},
+						qw(hpf_khz first_gain_db vga_db tx_dac aaf)),
+						'analog sweep mismatch');
+					$variants++;
+				}
+			}
+		}
+	}
+	foreach my $geometry ([256, 4, 80, 2000000000, 4], [256, 1, 80, 2000000000, 4], [512, 2, 40, 4800000000, 2]) {
+		my ($n, $m, $d, $bw, $range) = @$geometry;
+		my $req = {%$a, n => $n, m => $m, d => $d, bw_goal_hz => $bw,
+			range_max_m => BGT60::Model::ratio($range)};
+		my $p = BGT60::Registers::derive(BGT60::Registers::candidate($req));
+		BGT60::Model::check($p->{n} == $n && $p->{m} == $m && $p->{d} == $d && (1 << $p->{chirp_shift}) == $m,
+			'geometry mismatch');
+	}
+	foreach my $change ({frame_min_us => 60000000, irq_timeout_us => 100000000}, {d => 81}, {m => 8}, {m => 3},
+		{vga_db => 31}, {bb_reset_count => 0, bb_recovery_us => 1, pa_to_adc_us => 2}, {tracking => 4},
+		{tx_dac => 32}, {first_gain_db => 24}, {hpf_khz => 50}, {aaf => 2}, {irq_timeout_us => 4294967295001}) {
+		rejected(sub { BGT60::Registers::candidate({%$a, %$change}); });
+	}
+	my $v = BGT60::Registers::decode($words);
+	foreach my $change ({fsu => 1 << 23}, {rsu => -(1 << 23) - 1}, {rtu => 1 << 14}, {fifo_cref => -1},
+		{n => JSON::PP::true()}, {typo => 1}) {
+		rejected(sub { BGT60::Registers::encode({%$v, %$change}); });
+	}
+	printf "SELF TEST PASS: %d named profile round-trips, %d analog combinations, " .
+		"3 extra geometries, field and request rejections\n", scalar(keys(%requests)), $variants
+		or die "write stdout: $!\n";
+}

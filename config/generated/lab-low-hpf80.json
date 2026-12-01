@@ -1,0 +1,489 @@
+{
+   "assumed_constraint_results" : {
+      "clock_max_hz" : {
+         "den" : 1,
+         "num" : 80004000
+      },
+      "clock_min_hz" : {
+         "den" : 1,
+         "num" : 79996000
+      },
+      "fifo_free_words" : 1024,
+      "max_beat_hz" : {
+         "den" : 19186717312,
+         "num" : 6031853140078125
+      },
+      "max_frame_s" : {
+         "den" : 15999200,
+         "num" : 1285189
+      },
+      "min_adc_end_margin_s" : {
+         "den" : 80004000,
+         "num" : 401
+      },
+      "min_fed_s" : {
+         "den" : 80004000,
+         "num" : 5275663
+      },
+      "ramp_max_hz" : {
+         "den" : 4096,
+         "num" : 255929233321875
+      },
+      "ramp_min_hz" : {
+         "den" : 4096,
+         "num" : 235520000911125
+      },
+      "spi_design_hz" : 16000000,
+      "wire_s" : {
+         "den" : 500000,
+         "num" : 769
+      }
+   },
+   "derived" : {
+      "aaf" : 0,
+      "adc_buffer_bytes" : 4096,
+      "adc_cycles" : 32,
+      "adc_end_hz" : {
+         "den" : 64,
+         "num" : 3995671171875
+      },
+      "adc_start_hz" : {
+         "den" : 64,
+         "num" : 3686871171875
+      },
+      "base" : 139339,
+      "bb_reset_count" : 16,
+      "bin_m" : {
+         "den" : 4825000000,
+         "num" : 149896229
+      },
+      "chirp" : 336981,
+      "chirp_shift" : 2,
+      "d" : 80,
+      "dsp_heap_bytes" : 10304,
+      "ecm" : 401,
+      "fed" : 5275663,
+      "fifo_cref" : 1023,
+      "fifo_payload_bytes" : 3072,
+      "fifo_words" : 1024,
+      "first_gain_db" : 18,
+      "frame" : 6425945,
+      "fsu" : -6450585,
+      "hpf_khz" : 80,
+      "init0" : 6406,
+      "init1" : 1603,
+      "last_bin_m" : {
+         "den" : 965000000,
+         "num" : 7644707679
+      },
+      "list_fifo_cref" : 1023,
+      "m" : 4,
+      "n" : 512,
+      "nyquist_m" : {
+         "den" : 75390625,
+         "num" : 599584916
+      },
+      "paen" : 728,
+      "paon_hz" : {
+         "den" : 128,
+         "num" : 7367696015625
+      },
+      "power_bins" : 256,
+      "ramp" : 42248,
+      "ramp_end_hz" : {
+         "den" : 128,
+         "num" : 7997388671875
+      },
+      "ramp_start_hz" : {
+         "den" : 128,
+         "num" : 7360368046875
+      },
+      "rsu" : 193,
+      "rtu" : 5281,
+      "sample_rate_hz" : {
+         "den" : 1,
+         "num" : 1000000
+      },
+      "sampled_bw_hz" : {
+         "den" : 1,
+         "num" : 4825000000
+      },
+      "samples_per_frame" : 2048,
+      "scm" : 887,
+      "sed" : 197642,
+      "slope_hz_per_s" : {
+         "den" : 1,
+         "num" : 9423828125000
+      },
+      "spi_buffer_bytes" : 3072,
+      "sstart" : 401,
+      "start" : 242,
+      "sys_clk_hz" : 80000000,
+      "tx_dac" : 0,
+      "vga_db" : 0,
+      "wu" : 88585
+   },
+   "encoded_fields" : {
+      "aaf" : 0,
+      "bb_reset_count" : 16,
+      "d" : 80,
+      "fifo_cref" : 1023,
+      "frame_len" : 3,
+      "fsu" : -6450585,
+      "hp1" : 1,
+      "hpf" : 2,
+      "msb" : 0,
+      "n" : 512,
+      "rsu" : 193,
+      "rtu" : 5281,
+      "stc" : 1,
+      "tr_end" : 30,
+      "tr_fed" : 161,
+      "tr_fed_mul" : 12,
+      "tr_init0" : 100,
+      "tr_init0_mul" : 3,
+      "tr_init1" : 200,
+      "tr_init1_mul" : 0,
+      "tr_paen" : 91,
+      "tr_sed" : 193,
+      "tr_sed_mul" : 7,
+      "tr_sstart" : 50,
+      "tr_start" : 29,
+      "tr_wu" : 173,
+      "tr_wu_mul" : 6,
+      "tracking" : 1,
+      "tx_dac" : 0,
+      "vga" : 0
+   },
+   "format" : 1,
+   "profile" : "lab-low-hpf80",
+   "register_sha256_be" : "b14c41cffb50607fb3704f019786bc48f4305ad61f568836f27121ba4defe955",
+   "registers" : [
+      {
+         "address" : "0x00",
+         "data" : "0x1C0A20",
+         "model_field_mask" : "0x000000",
+         "name" : "MAIN",
+         "spi_word" : "0x011C0A20"
+      },
+      {
+         "address" : "0x01",
+         "data" : "0x140250",
+         "model_field_mask" : "0xFFCEC0",
+         "name" : "ADC0",
+         "spi_word" : "0x03140250"
+      },
+      {
+         "address" : "0x04",
+         "data" : "0xE967FD",
+         "model_field_mask" : "0x000000",
+         "name" : "PACR1",
+         "spi_word" : "0x09E967FD"
+      },
+      {
+         "address" : "0x05",
+         "data" : "0x4805B4",
+         "model_field_mask" : "0x000000",
+         "name" : "PACR2",
+         "spi_word" : "0x0B4805B4"
+      },
+      {
+         "address" : "0x06",
+         "data" : "0x70A3FF",
+         "model_field_mask" : "0x001FFF",
+         "name" : "SFCTL",
+         "spi_word" : "0x0D70A3FF"
+      },
+      {
+         "address" : "0x08",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "CSI_0",
+         "spi_word" : "0x11000000"
+      },
+      {
+         "address" : "0x09",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "CSI_1",
+         "spi_word" : "0x13000000"
+      },
+      {
+         "address" : "0x0A",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "CSI_2",
+         "spi_word" : "0x15000000"
+      },
+      {
+         "address" : "0x0B",
+         "data" : "0xD0D9E0",
+         "model_field_mask" : "0x000000",
+         "name" : "CSCI",
+         "spi_word" : "0x17D0D9E0"
+      },
+      {
+         "address" : "0x0C",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "CSDS_0",
+         "spi_word" : "0x19000000"
+      },
+      {
+         "address" : "0x0D",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "CSDS_1",
+         "spi_word" : "0x1B000000"
+      },
+      {
+         "address" : "0x0E",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "CSDS_2",
+         "spi_word" : "0x1D000000"
+      },
+      {
+         "address" : "0x0F",
+         "data" : "0x000960",
+         "model_field_mask" : "0x000000",
+         "name" : "CSCDS",
+         "spi_word" : "0x1F000960"
+      },
+      {
+         "address" : "0x10",
+         "data" : "0x003C51",
+         "model_field_mask" : "0x100000",
+         "name" : "CSU1_0",
+         "spi_word" : "0x21003C51"
+      },
+      {
+         "address" : "0x11",
+         "data" : "0x140400",
+         "model_field_mask" : "0x0FC41F",
+         "name" : "CSU1_1",
+         "spi_word" : "0x23140400"
+      },
+      {
+         "address" : "0x12",
+         "data" : "0x000002",
+         "model_field_mask" : "0x00003F",
+         "name" : "CSU1_2",
+         "spi_word" : "0x25000002"
+      },
+      {
+         "address" : "0x16",
+         "data" : "0x000490",
+         "model_field_mask" : "0x000000",
+         "name" : "CSC1",
+         "spi_word" : "0x2D000490"
+      },
+      {
+         "address" : "0x1D",
+         "data" : "0x000480",
+         "model_field_mask" : "0x000000",
+         "name" : "CSC2",
+         "spi_word" : "0x3B000480"
+      },
+      {
+         "address" : "0x24",
+         "data" : "0x000480",
+         "model_field_mask" : "0x000000",
+         "name" : "CSC3",
+         "spi_word" : "0x49000480"
+      },
+      {
+         "address" : "0x2B",
+         "data" : "0x000480",
+         "model_field_mask" : "0x000000",
+         "name" : "CSC4",
+         "spi_word" : "0x57000480"
+      },
+      {
+         "address" : "0x2C",
+         "data" : "0x323E1E",
+         "model_field_mask" : "0xFFC1FF",
+         "name" : "CCR0",
+         "spi_word" : "0x59323E1E"
+      },
+      {
+         "address" : "0x2D",
+         "data" : "0x650C1D",
+         "model_field_mask" : "0xFFF9FF",
+         "name" : "CCR1",
+         "spi_word" : "0x5B650C1D"
+      },
+      {
+         "address" : "0x2E",
+         "data" : "0x003000",
+         "model_field_mask" : "0xFFF000",
+         "name" : "CCR2",
+         "spi_word" : "0x5D003000"
+      },
+      {
+         "address" : "0x2F",
+         "data" : "0xF2645B",
+         "model_field_mask" : "0xFFFFFF",
+         "name" : "CCR3",
+         "spi_word" : "0x5FF2645B"
+      },
+      {
+         "address" : "0x30",
+         "data" : "0x9D9267",
+         "model_field_mask" : "0xFFFFFF",
+         "name" : "PLL1_0",
+         "spi_word" : "0x619D9267"
+      },
+      {
+         "address" : "0x31",
+         "data" : "0x0000C1",
+         "model_field_mask" : "0xFFFFFF",
+         "name" : "PLL1_1",
+         "spi_word" : "0x630000C1"
+      },
+      {
+         "address" : "0x32",
+         "data" : "0x0014A1",
+         "model_field_mask" : "0x003FFF",
+         "name" : "PLL1_2",
+         "spi_word" : "0x650014A1"
+      },
+      {
+         "address" : "0x33",
+         "data" : "0x000200",
+         "model_field_mask" : "0x000FFF",
+         "name" : "PLL1_3",
+         "spi_word" : "0x67000200"
+      },
+      {
+         "address" : "0x34",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "PLL1_4",
+         "spi_word" : "0x69000000"
+      },
+      {
+         "address" : "0x35",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "PLL1_5",
+         "spi_word" : "0x6B000000"
+      },
+      {
+         "address" : "0x36",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "PLL1_6",
+         "spi_word" : "0x6D000000"
+      },
+      {
+         "address" : "0x37",
+         "data" : "0x3E0D10",
+         "model_field_mask" : "0xFFF800",
+         "name" : "PLL1_7",
+         "spi_word" : "0x6F3E0D10"
+      },
+      {
+         "address" : "0x3F",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "PLL2_7",
+         "spi_word" : "0x7F000000"
+      },
+      {
+         "address" : "0x47",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "PLL3_7",
+         "spi_word" : "0x8F000000"
+      },
+      {
+         "address" : "0x4F",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "PLL4_7",
+         "spi_word" : "0x9F000000"
+      },
+      {
+         "address" : "0x50",
+         "data" : "0x0A0000",
+         "model_field_mask" : "0x000000",
+         "name" : "ADC1",
+         "spi_word" : "0xA10A0000"
+      },
+      {
+         "address" : "0x56",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "RFT1",
+         "spi_word" : "0xAD000000"
+      },
+      {
+         "address" : "0x5B",
+         "data" : "0x000000",
+         "model_field_mask" : "0x000000",
+         "name" : "SADC_DFT0",
+         "spi_word" : "0xB7000000"
+      },
+      {
+         "address" : "0x5F",
+         "data" : "0x000400",
+         "model_field_mask" : "0x000000",
+         "name" : "CLK_IN",
+         "spi_word" : "0xBF000400"
+      },
+      {
+         "address" : "0x60",
+         "data" : "0x0006AD",
+         "model_field_mask" : "0x000FFF",
+         "name" : "WU",
+         "spi_word" : "0xC10006AD"
+      }
+   ],
+   "request" : {
+      "aaf" : 0,
+      "bb_recovery_us" : 3,
+      "bb_reset_count" : 16,
+      "bw_goal_hz" : 4800000000,
+      "cal_guard_us" : 2,
+      "chirp_min_us" : 4200,
+      "d" : 80,
+      "doppler_guard_hz" : 0,
+      "edge_guard_hz" : 100000000,
+      "end_delay_us" : 3,
+      "end_guard_us" : 5,
+      "fifo_reserve_words" : 256,
+      "first_gain_db" : 18,
+      "frame_max_us" : 0,
+      "frame_min_us" : 80000,
+      "host_service_us" : 20000,
+      "hpf_khz" : 80,
+      "if_high_hz" : 400000,
+      "if_low_hz" : 0,
+      "init0_us" : 80,
+      "init1_us" : 20,
+      "irq_margin_us" : 20000,
+      "irq_timeout_us" : 200000,
+      "m" : 4,
+      "msb" : 0,
+      "n" : 512,
+      "pa_guard_us" : 6,
+      "pa_to_adc_us" : 5,
+      "ppm" : 50,
+      "range_max_m" : {
+         "den" : 1,
+         "num" : 5
+      },
+      "range_min_m" : {
+         "den" : 1,
+         "num" : 0
+      },
+      "start_us" : 3,
+      "stc" : 1,
+      "tracking" : 1,
+      "tx_dac" : 0,
+      "vga_db" : 0,
+      "wake_after_bg_us" : 1100
+   },
+   "status" : "unqualified"
+}

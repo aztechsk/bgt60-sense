@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="430" viewBox="0 0 1000 430" role="img" aria-labelledby="title desc">
+<title id="title">ENERGY feature definitions</title>
+<desc id="desc">P and D are independent of reference. Q requires a frozen reference. R is the sum of quantized D and Q, valid only with a reference.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#687d8e"/></marker></defs>
+<rect width="1000" height="430" rx="12" fill="#ffffff"/>
+<text x="32" y="39" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="700" fill="#18334b" text-anchor="start">ENERGY: integrated scene features</text>
+<text x="32" y="65" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="400" fill="#687d8e" text-anchor="start">All output powers: ADC LSB squared x 1024, summed over the inclusive ROI</text>
+<rect x="32" y="90" width="280" height="86" rx="8" fill="#edf2f6" stroke="#dce5eb"/>
+<text x="172.0" y="115" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Mean power P1[k]</text>
+<text x="172.0" y="137" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#687d8e" text-anchor="middle">DSP spectrum</text>
+<text x="172.0" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#687d8e" text-anchor="middle">Per-chirp truncated power</text>
+<rect x="360" y="90" width="280" height="86" rx="8" fill="#edf2f6" stroke="#dce5eb"/>
+<text x="500.0" y="115" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Variance D_dsp[k]</text>
+<text x="500.0" y="137" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#687d8e" text-anchor="middle">DSP moments</text>
+<text x="500.0" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#687d8e" text-anchor="middle">Within-frame deviation</text>
+<rect x="688" y="90" width="280" height="86" rx="8" fill="#edf2f6" stroke="#dce5eb"/>
+<text x="828.0" y="115" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Complex mean and reference</text>
+<text x="828.0" y="137" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#687d8e" text-anchor="middle">C = S / M; B = T / (M x L)</text>
+<text x="828.0" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#687d8e" text-anchor="middle">Valid frozen reference required</text>
+<path d="M172 176 V206" stroke="#687d8e" stroke-width="1.7" fill="none" marker-end="url(#arrow)"/>
+<rect x="32" y="210" width="280" height="83" rx="8" fill="#f3f8f8" stroke="#087f82"/>
+<text x="172" y="235" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" fill="#087f82" text-anchor="middle">P  /  raw</text>
+<text x="172" y="259" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" fill="#18334b" text-anchor="middle">Integrated mean power</text>
+<text x="172" y="277" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" fill="#18334b" text-anchor="middle">Available without reference</text>
+<path d="M500 176 V206" stroke="#687d8e" stroke-width="1.7" fill="none" marker-end="url(#arrow)"/>
+<rect x="360" y="210" width="280" height="83" rx="8" fill="#f3f8f8" stroke="#087f82"/>
+<text x="500" y="235" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" fill="#087f82" text-anchor="middle">D  /  variance</text>
+<text x="500" y="259" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" fill="#18334b" text-anchor="middle">Integrated deviation</text>
+<text x="500" y="277" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" fill="#18334b" text-anchor="middle">Available without reference</text>
+<path d="M828 176 V206" stroke="#687d8e" stroke-width="1.7" fill="none" marker-end="url(#arrow)"/>
+<rect x="688" y="210" width="280" height="83" rx="8" fill="#f3f8f8" stroke="#087f82"/>
+<text x="828" y="235" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" fill="#087f82" text-anchor="middle">Q  /  change</text>
+<text x="828" y="259" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" fill="#18334b" text-anchor="middle">Integrated |C - B| squared</text>
+<text x="828" y="277" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" fill="#18334b" text-anchor="middle">Requires valid reference</text>
+<path d="M500 293 V316 H664 V334" stroke="#687d8e" stroke-width="1.7" fill="none" marker-end="url(#arrow)"/>
+<path d="M828 293 V316 H664" stroke="#687d8e" stroke-width="1.7" fill="none"/>
+<rect x="494" y="336" width="340" height="65" rx="8" fill="#e5f3f3" stroke="#087f82"/>
+<text x="664" y="362" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#087f82" text-anchor="middle">R  /  residual = D + Q</text>
+<text x="664" y="385" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" fill="#18334b" text-anchor="middle">Requires valid reference; sum of quantized fields</text>
+<text x="32" y="355" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="start">P is not an input to R.</text>
+<text x="32" y="378" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" fill="#687d8e" text-anchor="start">No subtraction of raw scene powers.</text>
+</svg>

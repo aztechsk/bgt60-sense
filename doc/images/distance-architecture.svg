@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="794" viewBox="0 0 1000 794" role="img" aria-labelledby="title desc">
+<title id="title">DISTANCE execution architecture</title>
+<desc id="desc">The shared acquisition task processes each frame, then independently invokes the typed binary and public text callbacks. The optional logger is the single public text client and uses a copied buffer and task notification. Diagnostics retain a separate captured result.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#687d8e"/></marker><marker id="event" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#087f82"/></marker></defs>
+<rect width="1000" height="794" rx="12" fill="#ffffff"/>
+<text x="32" y="38" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="#18334b" text-anchor="start">DISTANCE architecture</text>
+<text x="32" y="62" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="400" fill="#687d8e" text-anchor="start">Execution contexts and data ownership</text>
+<rect x="30" y="86" width="940" height="480" rx="8" fill="#f5f8fa" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="50" y="112" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#087f82" text-anchor="start">BGT60SENSE  /  acquisition task</text>
+<rect x="55" y="132" width="205" height="76" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="157.5" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">LL / HAL</text>
+<text x="157.5" y="177" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Sensor FIFO over SPI</text>
+<text x="157.5" y="193" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">IRQ / generated RF profile</text>
+<rect x="289" y="132" width="205" height="76" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="391.5" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">Common STM</text>
+<text x="391.5" y="177" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Read ADC frame</text>
+<text x="391.5" y="193" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Recovery and rearm</text>
+<rect x="523" y="132" width="205" height="76" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="625.5" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">Shared Q31 DSP</text>
+<text x="625.5" y="177" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">DC removal, Hamming</text>
+<text x="625.5" y="193" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">FFT, mean power P</text>
+<rect x="757" y="132" width="187" height="76" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.1"/>
+<text x="850.5" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">DISTANCE</text>
+<text x="850.5" y="177" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Strict peaks, rank,</text>
+<text x="850.5" y="193" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">interpolate, contrast</text>
+<path d="M260 170 H289" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<path d="M494 170 H523" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<path d="M728 170 H757" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<path d="M850 208 V229 H501 V243" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<rect x="325" y="243" width="352" height="65" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.1"/>
+<text x="501.0" y="267" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">Native result</text>
+<text x="501.0" y="288" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Frame metadata + all ranked candidates</text>
+<path d="M501 308 V328 H192 V346" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<path d="M501 308 V346" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<path d="M501 328 H814 V346" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<rect x="55" y="346" width="275" height="78" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="192.5" y="370" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">BIN reporter (optional)</text>
+<text x="192.5" y="391" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Independent rate gate</text>
+<text x="192.5" y="407" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Typed public callback</text>
+<rect x="364" y="346" width="275" height="78" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="501.5" y="370" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">TXT reporter (optional)</text>
+<text x="501.5" y="391" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Independent rate gate + formatter</text>
+<text x="501.5" y="407" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Public const char * callback</text>
+<rect x="678" y="346" width="266" height="78" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="811.0" y="370" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">Snapshot (optional)</text>
+<text x="811.0" y="391" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Capture result at BGTD stop</text>
+<text x="811.0" y="407" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Preserve it for bgtp</text>
+<path d="M192 424 V480" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<path d="M501 424 V466 H356 V480" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<path d="M501 466 H644 V480" stroke="#087f82" stroke-width="1.8" fill="none"  marker-end="url(#event)"/>
+<path d="M814 424 V480" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<rect x="47" y="480" width="247" height="70" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="170.5" y="504" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">BIN client callback</text>
+<text x="170.5" y="525" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Synchronous, bounded</text>
+<rect x="310" y="480" width="190" height="70" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="405.0" y="504" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">External TXT callback</text>
+<text x="405.0" y="525" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Alternative to logger</text>
+<rect x="526" y="480" width="237" height="70" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.1"/>
+<text x="644.5" y="504" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">Internal log_report()</text>
+<text x="644.5" y="525" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Reserve slot, copy string</text>
+<text x="644.5" y="541" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Notify; return promptly</text>
+<rect x="790" y="480" width="163" height="70" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="871.5" y="504" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">Saved result</text>
+<text x="871.5" y="525" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Immutable until replaced</text>
+<text x="506" y="462" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="700" fill="#087f82" text-anchor="middle">OR</text>
+<rect x="30" y="580" width="940" height="176" rx="8" fill="#f5f8fa" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="50" y="606" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#087f82" text-anchor="start">Outside acquisition context</text>
+<rect x="48" y="628" width="406" height="95" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="251.0" y="652" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">Optional client worker(s)</text>
+<text x="251.0" y="673" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Process client-owned data.</text>
+<text x="251.0" y="689" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Application owns detection policy</text>
+<text x="251.0" y="705" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">and transport.</text>
+<rect x="483" y="628" width="281" height="95" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.1"/>
+<text x="623.5" y="652" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">BGT60LOG (optional)</text>
+<text x="623.5" y="673" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">ulTaskNotifyTake()</text>
+<text x="623.5" y="689" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">msg(INF, "%s", log_text)</text>
+<text x="623.5" y="705" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Release slot</text>
+<rect x="790" y="628" width="163" height="95" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.1"/>
+<text x="871.5" y="652" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#18334b" text-anchor="middle">Terminal task</text>
+<text x="871.5" y="673" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Copy snapshot</text>
+<text x="871.5" y="689" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">Print BGTP</text>
+<text x="871.5" y="705" font-family="DejaVu Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#687d8e" text-anchor="middle">No acquisition pause</text>
+<path d="M644 550 V628" stroke="#087f82" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#event)"/>
+<text x="652" y="573" font-family="DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="400" fill="#087f82" text-anchor="start">event + slot</text>
+<path d="M872 550 V628" stroke="#687d8e" stroke-width="1.8" fill="none"  marker-end="url(#arrow)"/>
+<path d="M170 550 V628" stroke="#687d8e" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<path d="M404 550 V628" stroke="#687d8e" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="500" y="780" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#687d8e" text-anchor="middle">TXT: one registered client. BIN: independent. No extra FFT or reporting queue.</text>
+</svg>

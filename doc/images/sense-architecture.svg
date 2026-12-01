@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="850" viewBox="0 0 1100 850" role="img" aria-labelledby="title desc">
+<title id="title">Common bgt60-sense architecture</title>
+<desc id="desc">Startup prepares resources and algorithm geometry. The radar IRQ callback masks the IRQ and signals acquisition. The acquisition task reads a FIFO block, runs common Q31 DSP and the build-selected algorithm. Optional reporting runs synchronously, with one optional asynchronous logger. Diagnostic stops and errors notify the algorithm of gaps before restarting acquisition.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#687d8e"/></marker><marker id="event" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#087f82"/></marker></defs>
+<rect x="0" y="0" width="1100" height="850" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
+<text x="550" y="31" font-family="DejaVu Sans, Arial, sans-serif" font-size="23" font-weight="700" fill="#18334b" text-anchor="middle">Common bgt60-sense architecture</text>
+<rect x="24" y="49" width="1052" height="65" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.2"/>
+<text x="550.0" y="71" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Startup: init_bgt60_sense()</text>
+<text x="550.0" y="90" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">LL/HAL and semaphore  ·  DSP / ROI  ·  algo_init(geometry)  ·  optional logger  ·  create acquisition task</text>
+<rect x="44" y="134" width="282" height="68" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.2"/>
+<text x="185.0" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">BGT60UTR11AIP + LL / HAL</text>
+<text x="185.0" y="175" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">One sensor owner; SPI FIFO data</text>
+<rect x="371" y="134" width="350" height="68" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.2"/>
+<text x="546.0" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">GPIO IRQ callback (ISR)</text>
+<text x="546.0" y="175" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Timestamp, mask level IRQ, give semaphore</text>
+<path d="M326 168 H371" stroke="#087f82" stroke-width="1.8" fill="none" marker-end="url(#event)"/>
+<text x="348" y="156" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="400" fill="#087f82" text-anchor="middle">IRQ</text>
+<rect x="24" y="228" width="1052" height="483" rx="10" fill="#f5f8fa" stroke="#dce5eb" stroke-width="1.2"/>
+<text x="43" y="251" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#087f82" text-anchor="start">BGT60SENSE  ·  acquisition task</text>
+<rect x="371" y="271" width="350" height="65" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.2"/>
+<text x="546.0" y="293" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Acquisition STM</text>
+<text x="546.0" y="312" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Wait for IRQ semaphore; read full FIFO block</text>
+<path d="M546 202 V271" stroke="#087f82" stroke-width="1.8" fill="none" marker-end="url(#event)"/>
+<text x="557" y="219" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="400" fill="#087f82" text-anchor="start">semaphore</text>
+<path d="M310 202 V217 H350 V303 H371" stroke="#687d8e" stroke-width="1.8" fill="none" marker-end="url(#arrow)"/>
+<text x="341" y="292" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="end">SPI FIFO data</text>
+<rect x="371" y="358" width="350" height="65" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.2"/>
+<text x="546.0" y="380" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Common Q31 DSP</text>
+<text x="546.0" y="399" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">DC removal, Hamming, FFT, P / optional C, K, D</text>
+<path d="M546 336 V358" stroke="#687d8e" stroke-width="1.8" fill="none" marker-end="url(#arrow)"/>
+<rect x="371" y="447" width="350" height="99" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.2"/>
+<text x="546.0" y="469" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">algo_process(frame)</text>
+<text x="546.0" y="488" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Read-only ADC, power, moments and geometry</text>
+<rect x="384" y="500" width="75" height="32" rx="5" fill="#d0e9e7" stroke="#8dc6c3" stroke-width="1.2"/>
+<rect x="465" y="500" width="86" height="32" rx="5" fill="#d0e9e7" stroke="#8dc6c3" stroke-width="1.2"/>
+<rect x="557" y="500" width="75" height="32" rx="5" fill="#d0e9e7" stroke="#8dc6c3" stroke-width="1.2"/>
+<rect x="638" y="500" width="70" height="32" rx="5" fill="#d0e9e7" stroke="#8dc6c3" stroke-width="1.2"/>
+<text x="421.5" y="520" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#18334b" text-anchor="middle">SENSE</text>
+<text x="508" y="520" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#18334b" text-anchor="middle">DISTANCE</text>
+<text x="594.5" y="520" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#18334b" text-anchor="middle">ENERGY</text>
+<text x="673" y="520" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#18334b" text-anchor="middle">SPACE</text>
+<path d="M546 423 V447" stroke="#687d8e" stroke-width="1.8" fill="none" marker-end="url(#arrow)"/>
+<text x="558" y="440" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="400" fill="#435d70" text-anchor="start">frame view</text>
+<rect x="44" y="425" width="282" height="74" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.2"/>
+<text x="185.0" y="447" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Optional reporting</text>
+<text x="185.0" y="466" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Independent TXT / BIN rate gates</text>
+<text x="185.0" y="483" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Only if the algorithm supplies results</text>
+<path d="M371 473 H326" stroke="#687d8e" stroke-width="1.8" fill="none" marker-end="url(#arrow)"/>
+<rect x="44" y="524" width="282" height="124" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.2"/>
+<text x="185.0" y="546" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Synchronous clients</text>
+<text x="185.0" y="565" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">BIN: typed external callback</text>
+<text x="185.0" y="582" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">TXT: external callback OR</text>
+<text x="185.0" y="599" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">internal logger slot + notify</text>
+<text x="185.0" y="616" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">No reporting queue</text>
+<path d="M185 499 V524" stroke="#687d8e" stroke-width="1.8" fill="none" marker-end="url(#arrow)"/>
+<rect x="765" y="271" width="290" height="104" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.2"/>
+<text x="910.0" y="293" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">ERROR recovery</text>
+<text x="910.0" y="312" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Mask IRQ, drain semaphore, HW reset</text>
+<text x="910.0" y="329" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Reset report gates; algo_gap(ERROR)</text>
+<text x="910.0" y="346" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Delay, reinitialize and restart</text>
+<path d="M721 303 H765" stroke="#687d8e" stroke-width="1.8" fill="none" marker-end="url(#arrow)"/>
+<text x="743" y="293" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="400" fill="#435d70" text-anchor="middle">error</text>
+<rect x="765" y="447" width="290" height="108" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.2"/>
+<text x="910.0" y="469" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Optional BGTD snapshot</text>
+<text x="910.0" y="488" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Stop generation and clear FIFO</text>
+<text x="910.0" y="505" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Reset report gates; algo_gap(DIAG)</text>
+<text x="910.0" y="522" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Dump live buffers, then restart</text>
+<path d="M721 473 H765" stroke="#687d8e" stroke-width="1.8" fill="none" marker-end="url(#arrow)"/>
+<text x="743" y="462" font-family="DejaVu Sans, Arial, sans-serif" font-size="10" font-weight="400" fill="#435d70" text-anchor="middle">capture</text>
+<rect x="371" y="616" width="350" height="65" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.2"/>
+<text x="546.0" y="638" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Normal completion</text>
+<text x="546.0" y="657" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Rearm IRQ and wait for next FIFO block</text>
+<path d="M546 546 V616" stroke="#687d8e" stroke-width="1.8" fill="none" marker-end="url(#arrow)"/>
+<text x="558" y="578" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="start">after process; no snapshot</text>
+<text x="910" y="589" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="400" fill="#435d70" text-anchor="middle">On stop/reset failure: ERROR recovery.</text>
+<text x="910" y="611" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="400" fill="#435d70" text-anchor="middle">bgts: counters; bgtt: timing (optional)</text>
+<text x="910" y="633" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="400" fill="#435d70" text-anchor="middle">Algorithm snapshots: BGTP / BGTE / BGSP</text>
+<text x="550" y="700" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Exactly one of SENSE, DISTANCE, ENERGY or SPACE is selected at build time.</text>
+<rect x="44" y="752" width="282" height="68" rx="8" fill="#e8f4f3" stroke="#8dc6c3" stroke-width="1.2"/>
+<text x="185.0" y="774" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">BGT60LOG (optional task)</text>
+<text x="185.0" y="793" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">Wait for notification; msg(); release slot</text>
+<path d="M185 648 V752" stroke="#087f82" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#event)"/>
+<text x="198" y="732" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#087f82" text-anchor="start">logger only</text>
+<rect x="765" y="752" width="290" height="68" rx="8" fill="#edf2f6" stroke="#dce5eb" stroke-width="1.2"/>
+<text x="910.0" y="774" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700" fill="#18334b" text-anchor="middle">Terminal / diagnostic tools</text>
+<text x="910.0" y="793" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">bgts, optional timing and snapshot commands</text>
+<path d="M910 711 V752" stroke="#687d8e" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="923" y="735" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" font-weight="400" fill="#435d70" text-anchor="start">commands / records</text>
+<text x="550" y="841" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" fill="#435d70" text-anchor="middle">No extra algorithm task. Callbacks are synchronous; the optional logger runs separately.</text>
+</svg>

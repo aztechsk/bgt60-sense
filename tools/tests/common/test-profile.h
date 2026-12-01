@@ -1,0 +1,23 @@
+/**
+ * test-profile.h - synthetic DSP geometry, not an RF register profile
+ */
+#ifndef TEST_PROFILE_H
+#define TEST_PROFILE_H
+
+#define BGT60_RF_NUM_RX 1U
+#define BGT60_RF_NUM_TX 1U
+#define BGT60_RF_FFT_SAMPLES TEST_N
+#define BGT60_RF_NUM_CHIRPS TEST_M
+#define BGT60_RF_CHIRP_SHIFT TEST_SHIFT
+#define BGT60_RF_SAMPLES_PER_FRAME (TEST_N * TEST_M)
+#define BGT60_RF_POWER_BINS (TEST_N / 2U)
+#define BGT60_RF_FIFO_WORDS (TEST_N * TEST_M / 2U)
+#define BGT60_RF_FIFO_CREF (BGT60_RF_FIFO_WORDS - 1U)
+#define BGT60_RF_IRQ_TIMEOUT_MS 200U
+#define BGT60_RF_SYS_CLK_HZ 80000000U
+#define BGT60_RF_ADC_DIV 40U
+#define BGT60_RF_SAMPLE_RATE_HZ 2000000U
+#define BGT60_RF_BIN_M_NUM 1U
+#define BGT60_RF_BIN_M_DEN 32U
+
+#endif

@@ -3,7 +3,7 @@
   <project Name="bgt60-sense">
     <configuration
       Name="Common"
-      c_only_additional_options="-Wall;-Wextra;-Wstrict-prototypes;-Wmissing-prototypes;-Wmissing-declarations;-Wshadow;-Wpointer-arith;-Wbad-function-cast;-Wcast-align;-Wcast-qual;-Wjump-misses-init;-Wno-unused-parameter;-Wundef"
+      c_only_additional_options="-Wall;-Wextra;-Wstrict-prototypes;-Wmissing-prototypes;-Wmissing-declarations;-Wshadow;-Wpointer-arith;-Wbad-function-cast;-Wcast-align;-Wcast-qual;-Wjump-misses-init;-Wno-unused-parameter;-Wundef;-Werror=undef"
       c_system_include_directories="$(ProjectDir)/../freertos/src/inc"
       c_user_include_directories="$(ProjectDir)/../ucdrv/inc;$(ProjectDir)/../inc;$(ProjectDir)/../ucdrv/src;$(ProjectDir)/../sys/src;$(ProjectDir)/../hal/src/inc;$(ProjectDir)/../cmdln/src;$(PackagesDir)/CMSIS_5/CMSIS/Core/Include;$(ProjectDir)/../cmsis-dsp/src/Include;$(ProjectDir)/../xensiv-bgt60trxx/src"
       project_directory=""
@@ -22,23 +22,62 @@
         Name="bgt60_sense_energy.h"
         file_name="src/bgt60_sense_energy.h" />
       <file
+        Name="bgt60_sense_power.c"
+        file_name="src/bgt60_sense_power.c" />
+      <file
+        Name="bgt60_sense_power.h"
+        file_name="src/bgt60_sense_power.h" />
+      <file
+        Name="bgt60_sense_reference.c"
+        file_name="src/bgt60_sense_reference.c" />
+      <file
+        Name="bgt60_sense_reference.h"
+        file_name="src/bgt60_sense_reference.h" />
+      <file
         Name="bgt60_sense_space.c"
         file_name="src/bgt60_sense_space.c" />
       <file
         Name="bgt60_sense_space.h"
         file_name="src/bgt60_sense_space.h" />
       <file
-        Name="bgt60_sense_parking.c"
-        file_name="src/bgt60_sense_parking.c" />
+        Name="bgt60_sense_space_math.c"
+        file_name="src/bgt60_sense_space_math.c" />
       <file
-        Name="bgt60_sense_parking.h"
-        file_name="src/bgt60_sense_parking.h" />
+        Name="bgt60_sense_space_math.h"
+        file_name="src/bgt60_sense_space_math.h" />
       <file
         Name="bgt60_sense_common.c"
         file_name="src/bgt60_sense_common.c" />
       <file
         Name="bgt60_sense_common.h"
         file_name="src/bgt60_sense_common.h" />
+      <file
+        Name="bgt60_sense_config.h"
+        file_name="src/bgt60_sense_config.h" />
+      <file
+        Name="bgt60_sense_dsp.c"
+        file_name="src/bgt60_sense_dsp.c" />
+      <file
+        Name="bgt60_sense_dsp.h"
+        file_name="src/bgt60_sense_dsp.h" />
+      <file
+        Name="bgt60_sense_algo.c"
+        file_name="src/bgt60_sense_algo.c" />
+      <file
+        Name="bgt60_sense_algo.h"
+        file_name="src/bgt60_sense_algo.h" />
+      <file
+        Name="bgt60_sense_peaks.c"
+        file_name="src/bgt60_sense_peaks.c" />
+      <file
+        Name="bgt60_sense_peaks.h"
+        file_name="src/bgt60_sense_peaks.h" />
+      <file
+        Name="bgt60_sense_report.c"
+        file_name="src/bgt60_sense_report.c" />
+      <file
+        Name="bgt60_sense_report.h"
+        file_name="src/bgt60_sense_report.h" />
       <file
         Name="bgt60_sense.c"
         file_name="src/bgt60_sense.c" />

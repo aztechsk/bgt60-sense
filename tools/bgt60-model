@@ -1,0 +1,152 @@
+#!/usr/bin/env perl
+#
+# bgt60-model
+# Design-time model report and arithmetic regression tests.
+#
+# Author: Jan Rusnak.
+# (c) 2026 AZTech.
+#
+
+use strict;
+use warnings;
+use FindBin ();
+use lib $FindBin::Bin;
+use Config ();
+use Getopt::Long ();
+use BGT60::Model ();
+use BGT60::Registers ();
+
+my $root = "$FindBin::Bin/..";
+my ($self_test, $help);
+
+Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
+Getopt::Long::GetOptions('self-test' => \$self_test, 'root=s' => \$root, 'help' => \$help) or die "invalid options\n";
+if ($help) {
+	print "Usage: bgt60-model [--self-test] [--root DIR]\n" or die "write stdout: $!\n";
+	exit 0;
+}
+BGT60::Model::check(!@ARGV && $Config::Config{ivsize} >= 8, '64-bit Perl required; unexpected arguments');
+if ($self_test) {
+	run_tests(BGT60::Registers::load_profiles("$root/config/profiles.json"));
+} else {
+	my $profiles = BGT60::Registers::load_profiles("$root/config/profiles.json");
+	foreach my $name (sort keys(%$profiles)) {
+		describe($name, BGT60::Model::design($profiles->{$name}{request}));
+	}
+	print "\nIllustrative design arithmetic only; no RF acceptance or register-list output:\n"
+		or die "write stdout: $!\n";
+	my $a = BGT60::Model::defaults();
+	describe('A: 5 m', BGT60::Model::design($a));
+	describe('B: 2 m', BGT60::Model::design({%$a, d => 40, range_max_m => BGT60::Model::ratio(2)}));
+	describe('C: 15 m', BGT60::Model::design({%$a, bw_goal_hz => 2000000000,
+		range_max_m => BGT60::Model::ratio(15)}));
+}
+close(STDOUT) or die "close stdout: $!\n";
+
+sub describe {
+	my ($label, $p) = @_;
+	my ($n, $m, $d, $fsu, $rsu, $rtu) = @$p{qw(n m d fsu rsu rtu)};
+	my ($fs, $slope, $bw, $dr, $nyq) = BGT60::Model::spectrum(BGT60::Model::F(), $rsu, $n, $d);
+	my ($heap, $adc, $spi) = BGT60::Model::buffers($n, $m);
+	my ($words, $payload, $threshold) = BGT60::Model::frame_counts($n, $m);
+	my $freq = sub { return BGT60::Model::pll(BGT60::Model::F(), $fsu, $rsu, shift())->numify() / 1e9; };
+
+	printf "%s: N=%d M=%d D=%d FSU=%d (0x%06X) RSU=%d RTU=%d\n", $label, $n, $m, $d, $fsu,
+		$fsu & 0xFFFFFF, $rsu, $rtu or die "write stdout: $!\n";
+	printf "  fs=%.6f MS/s slope=%.9f MHz/us B_ADC=%.9f GHz\n",
+		$fs->numify() / 1e6, $slope->numify() / 1e12, $bw->numify() / 1e9 or die "write stdout: $!\n";
+	printf "  ramp=%.9f..%.9f GHz\n", $freq->(0), $freq->(8 * $rtu) or die "write stdout: $!\n";
+	printf "  PAON=%.9f ADC=%.9f..%.9f GHz\n", $freq->($p->{paen} - $p->{start}), $freq->($p->{scm}),
+		$freq->($p->{scm} + $n * $d) or die "write stdout: $!\n";
+	printf "  SCM=%d ECM=%d ticks; bin=%.9f cm Nyquist=%.9f m\n", @$p{qw(scm ecm)},
+		$dr->numify() * 100, $nyq->numify() or die "write stdout: $!\n";
+	printf "  chirp_min=%.7f frame=%.7f ms; FED=%.7f ms\n", $p->{chirp} / BGT60::Model::F() * 1000,
+		$p->{frame} / BGT60::Model::F() * 1000, $p->{fed} / BGT60::Model::F() * 1000
+		or die "write stdout: $!\n";
+	printf "  FIFO=%d/%d CREF=%d payload=%d B; arrays heap=%d ADC=%d SPI=%d B\n",
+		$words, BGT60::Model::FIFO_WORDS(), $threshold, $payload, $heap, $adc, $spi or die "write stdout: $!\n";
+	if (exists($p->{fmin})) {
+		printf "  timer fields: START=%d PAEN=%d SSTART=%d END=%d; WU=%s INIT0=%s INIT1=%s SED=%s FED=%s\n",
+			@$p{qw(tr_start tr_paen tr_sstart tr_end)},
+			(map { '(' . join(', ', @{$p->{$_}}) . ')' } qw(wu init0 init1 sed_fields fed_fields))
+			or die "write stdout: $!\n";
+		printf "  robust nominal endpoints=%.9f..%.9f GHz; beat_max=%.6f kHz; HPF equivalent=%.6f m\n",
+			BGT60::Model::pll($p->{fmin}, $fsu, $rsu, 0)->numify() / 1e9,
+			BGT60::Model::pll($p->{fmax}, $fsu, $rsu, 8 * $rtu)->numify() / 1e9,
+			$p->{beat_max}->numify() / 1000, $p->{if_hpf_equiv}->numify() or die "write stdout: $!\n";
+	}
+}
+
+sub run_tests {
+	my $profiles = shift();
+	my $request = BGT60::Model::defaults();
+
+	foreach my $name (sort keys(%$profiles)) {
+		my $req = $profiles->{$name}{request};
+		my $p = BGT60::Model::design($req);
+		my $derived = BGT60::Registers::derive(BGT60::Registers::profile_words($name, $profiles->{$name}));
+		BGT60::Model::check(!grep($p->{$_} != $derived->{$_}, qw(n m d fsu rsu rtu scm ecm chirp frame)),
+			'profile model mismatch');
+	}
+	BGT60::Model::check((BGT60::Model::spectrum(BGT60::Model::F(), 193, 512, 80))[2] == 4825000000 &&
+		(BGT60::Model::spectrum(BGT60::Model::F(), 385, 512, 40))[2] == 4812500000, 'bandwidth mismatch');
+	BGT60::Model::check(BGT60::Model::adc_cycles(0, 0, 1) == 28 && BGT60::Model::adc_cycles(1, 0, 1) == 32,
+		'ADC cycle mismatch');
+	BGT60::Model::check(join(',', BGT60::Model::buffers(512, 4)) eq '10304,4096,3072', 'buffer mismatch');
+	BGT60::Model::check(BGT60::Model::signed24(0x800000) == -(1 << 23) && BGT60::Model::signed24(0xFFFFFF) == -1,
+		'signed24 mismatch');
+	foreach my $target (1 .. 299) {
+		my @options;
+		foreach my $n (0 .. 15) {
+			foreach my $m (0 .. 3) {
+				my $t = BGT60::Model::timer($n, $m);
+				push @options, [$n, $m, $t] if ($t >= $target);
+			}
+		}
+		my ($best) = sort { $a->[2] <=> $b->[2] || $a->[1] <=> $b->[1] || $a->[0] <=> $b->[0] } @options;
+		BGT60::Model::check(join(',', @{BGT60::Model::encode_timer($target, 15, 3)}) eq join(',', @$best),
+			'timer mismatch');
+	}
+	foreach my $req ($request, {%$request, d => 40, range_max_m => BGT60::Model::ratio(2)},
+		{%$request, bw_goal_hz => 2000000000, range_max_m => BGT60::Model::ratio(15)}) {
+		my $p = BGT60::Model::design($req);
+		BGT60::Model::check($p->{scm} > 0 && $p->{ecm} > 0 && $p->{fifo_words} == 1024,
+			'candidate geometry mismatch');
+		BGT60::Model::check((BGT60::Model::spectrum($p->{fmin}, $p->{rsu}, $req->{n}, $req->{d}))[2] >=
+			$req->{bw_goal_hz},
+			'bandwidth floor');
+	}
+	# A frame boundary uses FED instead of SED, including single-chirp frames.
+	foreach my $m (1, 2, 4) {
+		my $req = {%$request, m => $m, chirp_min_us => 100000, frame_min_us => 30000,
+			irq_timeout_us => 600000};
+		my $p = BGT60::Model::design($req);
+		my $floor = BGT60::Model::ceil_rat($p->{fmax} * BGT60::Model::ratio($req->{chirp_min_us}, 1000000));
+		BGT60::Model::check($p->{base} + $p->{fed} >= $floor && $p->{chirp} >= $floor,
+			'frame-boundary chirp separation');
+		BGT60::Model::check($m > 1 || $p->{chirp} == $p->{frame}, 'single-chirp period mismatch');
+		my $d = BGT60::Registers::derive(BGT60::Registers::candidate($req));
+		BGT60::Model::check($d->{chirp} == $p->{chirp} && $d->{frame} == $p->{frame},
+			'encoded chirp period mismatch');
+	}
+	# A long FED determines the actual interval for M=1, not the unused SED.
+	my $single = BGT60::Model::design({%$request, m => 1});
+	BGT60::Model::check($single->{chirp} == $single->{frame} && $single->{fed} > $single->{sed},
+		'single-chirp long frame mismatch');
+	my @bad = ({d => 20}, {m => 8}, {bw_goal_hz => 5600000000}, {range_max_m => BGT60::Model::ratio(15)},
+		{if_high_hz => 500000}, {hpf_khz => 30}, {m => 3},
+		{range_min_m => BGT60::Model::ratio(0), if_low_hz => 20000}, {frame_max_us => 80000},
+		{irq_timeout_us => 80000}, {pa_to_adc_us => 1}, {init0_us => 50}, {range_max_m => 5.0},
+		{m => 1, chirp_min_us => 100000, frame_min_us => 30000, frame_max_us => 40000},
+		{m => 4, chirp_min_us => 100000, frame_max_us => 399000, irq_timeout_us => 600000},
+		{m => 4, chirp_min_us => 100000, irq_timeout_us => 400000});
+	foreach my $change (@bad) {
+		local $@;
+		my $ok = eval { BGT60::Model::design({%$request, %$change}); 1; };
+		BGT60::Model::check(!$ok, 'expected rejection');
+	}
+	printf "SELF TEST PASS: %d named profiles, 299 exhaustive timer checks, 3 cases, " .
+		"4 chirp-boundary cases, %d rejected requests\n",
+		scalar(keys(%$profiles)), scalar(@bad)
+		or die "write stdout: $!\n";
+}
